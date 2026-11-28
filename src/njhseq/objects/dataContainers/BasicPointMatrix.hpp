@@ -228,12 +228,19 @@ public:
 		while (njh::files::crossPlatGetline(inFile, line)) {
 			auto toks = tokenizeString(line, "whitespace");
 			uint32_t rowNameOffset = (firstColRowNames ? 1 : 0);
-			if (toks.size() != expectedColNum + rowNameOffset) {
+			if (toks.size() != expectedColNum) {
 				std::stringstream ss;
 				ss << __PRETTY_FUNCTION__ << ": error in processing line " << line
 						<< "\n";
-				ss << "Was expecting " << expectedColNum + rowNameOffset
+				ss << "Was expecting " << expectedColNum
 						<< " columns not " << toks.size() << "\n";
+				throw std::runtime_error { ss.str() };
+			}
+			if (toks.size() <= rowNameOffset) {
+				std::stringstream ss;
+				ss << __PRETTY_FUNCTION__ << ": error in processing line " << line
+						<< "\n";
+				ss << "No value columns left after the row name" << "\n";
 				throw std::runtime_error { ss.str() };
 			}
 			if (firstColRowNames) {
