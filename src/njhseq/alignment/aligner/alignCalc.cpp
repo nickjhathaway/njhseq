@@ -254,13 +254,16 @@ void alignCalc::runNeedleSave(const std::string& objA, const std::string& objB,
   // get the length of the strings to create the alignment score matrix
   uint32_t lena = objA.size() + 1;
   uint32_t lenb = objB.size() + 1;
+  // row 0 can only be reached from the left and column 0 only from above; their other scores can never win, so a
+  // one base sequence (where the first row/column is also the last) doesn't trace back through a null pointer
+  constexpr int32_t impossible = std::numeric_limits<int32_t>::min() / 4;
 
   // initialize first column:
   {
   		const uint32_t i = 1;
 		parts.ScoreMatrix_[i][0].upInherit = - parts.gapScores_.gapLeftQueryOpen_;
-		parts.ScoreMatrix_[i][0].leftInherit = 0;
-		parts.ScoreMatrix_[i][0].diagInherit = 0;
+		parts.ScoreMatrix_[i][0].leftInherit = impossible;
+		parts.ScoreMatrix_[i][0].diagInherit = impossible;
 		parts.ScoreMatrix_[i][0].upInheritPtr = 'U';
 		parts.ScoreMatrix_[i][0].leftInheritPtr = '\0';
 		parts.ScoreMatrix_[i][0].diagInheritPtr = '\0';
@@ -269,8 +272,8 @@ void alignCalc::runNeedleSave(const std::string& objA, const std::string& objB,
     parts.ScoreMatrix_[i][0].upInherit =
         parts.ScoreMatrix_[i - 1][0].upInherit -
         parts.gapScores_.gapLeftQueryExtend_;
-    parts.ScoreMatrix_[i][0].leftInherit = 0;
-    parts.ScoreMatrix_[i][0].diagInherit = 0;
+    parts.ScoreMatrix_[i][0].leftInherit = impossible;
+    parts.ScoreMatrix_[i][0].diagInherit = impossible;
     parts.ScoreMatrix_[i][0].upInheritPtr = 'U';
     parts.ScoreMatrix_[i][0].leftInheritPtr = '\0';
     parts.ScoreMatrix_[i][0].diagInheritPtr = '\0';
@@ -278,19 +281,19 @@ void alignCalc::runNeedleSave(const std::string& objA, const std::string& objB,
   // initialize first row:
   {
   		const uint32_t j = 1;
-		parts.ScoreMatrix_[0][j].upInherit = 0;
+		parts.ScoreMatrix_[0][j].upInherit = impossible;
 		parts.ScoreMatrix_[0][j].leftInherit = - parts.gapScores_.gapLeftRefOpen_;
-		parts.ScoreMatrix_[0][j].diagInherit = 0;
+		parts.ScoreMatrix_[0][j].diagInherit = impossible;
 		parts.ScoreMatrix_[0][j].upInheritPtr = '\0';
 		parts.ScoreMatrix_[0][j].leftInheritPtr = 'L';
 		parts.ScoreMatrix_[0][j].diagInheritPtr = '\0';
   }
   for (uint32_t j = 2; j < lenb; ++j) {
-    parts.ScoreMatrix_[0][j].upInherit = 0;
+    parts.ScoreMatrix_[0][j].upInherit = impossible;
     parts.ScoreMatrix_[0][j].leftInherit =
         parts.ScoreMatrix_[0][j - 1].leftInherit -
         parts.gapScores_.gapLeftRefExtend_;
-    parts.ScoreMatrix_[0][j].diagInherit = 0;
+    parts.ScoreMatrix_[0][j].diagInherit = impossible;
     parts.ScoreMatrix_[0][j].upInheritPtr = '\0';
     parts.ScoreMatrix_[0][j].leftInheritPtr = 'L';
     parts.ScoreMatrix_[0][j].diagInheritPtr = '\0';
@@ -668,12 +671,14 @@ void alignCalc::runNeedleOnlyEndGapsSave(const std::string& objA, const std::str
   parts.ScoreMatrix_[0][0].upInheritPtr = '\0';
   parts.ScoreMatrix_[0][0].leftInheritPtr = '\0';
   parts.ScoreMatrix_[0][0].diagInheritPtr = '\0';
+  // row 0 can only be reached from the left and column 0 only from above (see runNeedleSave)
+  constexpr int32_t impossible = std::numeric_limits<int32_t>::min() / 4;
   // initialize first column:
   for (uint32_t i = 1; i < parts.maxSize_; ++i) {
     if (i == 1) {
       parts.ScoreMatrix_[i][0].upInherit = - parts.gapScores_.gapLeftQueryOpen_;
-      parts.ScoreMatrix_[i][0].leftInherit = 0;
-      parts.ScoreMatrix_[i][0].diagInherit = 0;
+      parts.ScoreMatrix_[i][0].leftInherit = impossible;
+      parts.ScoreMatrix_[i][0].diagInherit = impossible;
       parts.ScoreMatrix_[i][0].upInheritPtr = 'U';
       parts.ScoreMatrix_[i][0].leftInheritPtr = '\0';
       parts.ScoreMatrix_[i][0].diagInheritPtr = '\0';
@@ -681,8 +686,8 @@ void alignCalc::runNeedleOnlyEndGapsSave(const std::string& objA, const std::str
       parts.ScoreMatrix_[i][0].upInherit =
           parts.ScoreMatrix_[i - 1][0].upInherit -
           parts.gapScores_.gapLeftQueryExtend_;
-      parts.ScoreMatrix_[i][0].leftInherit = 0;
-      parts.ScoreMatrix_[i][0].diagInherit = 0;
+      parts.ScoreMatrix_[i][0].leftInherit = impossible;
+      parts.ScoreMatrix_[i][0].diagInherit = impossible;
       parts.ScoreMatrix_[i][0].upInheritPtr = 'U';
       parts.ScoreMatrix_[i][0].leftInheritPtr = '\0';
       parts.ScoreMatrix_[i][0].diagInheritPtr = '\0';
@@ -691,18 +696,18 @@ void alignCalc::runNeedleOnlyEndGapsSave(const std::string& objA, const std::str
   // initialize first row:
   for (uint32_t j = 1; j < parts.maxSize_; ++j) {
     if (j == 1) {
-      parts.ScoreMatrix_[0][j].upInherit = 0;
+      parts.ScoreMatrix_[0][j].upInherit = impossible;
       parts.ScoreMatrix_[0][j].leftInherit = - parts.gapScores_.gapLeftRefOpen_;
-      parts.ScoreMatrix_[0][j].diagInherit = 0;
+      parts.ScoreMatrix_[0][j].diagInherit = impossible;
       parts.ScoreMatrix_[0][j].upInheritPtr = '\0';
       parts.ScoreMatrix_[0][j].leftInheritPtr = 'L';
       parts.ScoreMatrix_[0][j].diagInheritPtr = '\0';
     } else {
-      parts.ScoreMatrix_[0][j].upInherit = 0;
+      parts.ScoreMatrix_[0][j].upInherit = impossible;
       parts.ScoreMatrix_[0][j].leftInherit =
           parts.ScoreMatrix_[0][j - 1].leftInherit -
           parts.gapScores_.gapLeftRefExtend_;
-      parts.ScoreMatrix_[0][j].diagInherit = 0;
+      parts.ScoreMatrix_[0][j].diagInherit = impossible;
       parts.ScoreMatrix_[0][j].upInheritPtr = '\0';
       parts.ScoreMatrix_[0][j].leftInheritPtr = 'L';
       parts.ScoreMatrix_[0][j].diagInheritPtr = '\0';
@@ -1731,7 +1736,8 @@ alignCalc::MatCursor alignCalc::runNeedleDiagonalSaveStep(
 				parts.ScoreMatrix_[i][j].upInheritPtr = ptrFlag;
 			}
 
-			if (i == lastCursors.icursor_ + 1) {
+			//no diagonal into column 0, the band can start at the first column when one sequence is much shorter
+			if (i == lastCursors.icursor_ + 1 && j > 0) {
 				//just one down from last time, so normal diagonal
 				char ptrFlag;
 				//normal diag
@@ -1828,7 +1834,8 @@ alignCalc::MatCursor alignCalc::runNeedleDiagonalSaveStep(
 													ptrFlag);
 				parts.ScoreMatrix_[i][j].leftInheritPtr = ptrFlag;
    		}
-			if(j == lastCursors.jcursor_ + 1){
+			//no diagonal into row 0, the band can start at the first row when one sequence is much shorter
+			if(j == lastCursors.jcursor_ + 1 && i > 0){
 				//just one over from last time, so normal diagonal
 				char ptrFlag;
 				//normal diag
@@ -2074,6 +2081,14 @@ void alignCalc::runNeedleDiagonalSave(
 									uint32_t inputAlignmentBlockSize,
 									uint32_t inputAlignmentBlockWalkbackSize,
                    alnParts& parts) {
+	//the band follows the alignment path in blocks that each start inputAlignmentBlockWalkbackSize back from where the
+	//last one ended, which assumes the path stays near the diagonal; when the lengths differ by that much the path has to
+	//leave the diagonal by that much (e.g. a short artifact read against a full length one), so align them in full
+	const auto lengthDiff = objA.size() > objB.size() ? objA.size() - objB.size() : objB.size() - objA.size();
+	if (lengthDiff >= inputAlignmentBlockWalkbackSize) {
+		runNeedleSave(objA, objB, parts);
+		return;
+	}
 	//the sequences can be longer than the size the matrix was made for, checked inline so there is no call unless it has to grow
 	if (std::max(objA.size(), objB.size()) + 1 >= parts.maxSize_) {
 		parts.setMaxSize(std::max(objA.size(), objB.size()) + 1);
