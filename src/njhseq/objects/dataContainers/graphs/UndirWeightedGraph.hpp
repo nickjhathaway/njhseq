@@ -48,7 +48,7 @@ public:
 
     dbscanPars() = default;
 
-    DIST eps_;
+    DIST eps_{};
     uint32_t minEpNeighbors_{};
   };
 
