@@ -1731,7 +1731,8 @@ alignCalc::MatCursor alignCalc::runNeedleDiagonalSaveStep(
 				parts.ScoreMatrix_[i][j].upInheritPtr = ptrFlag;
 			}
 
-			if (i == lastCursors.icursor_ + 1) {
+			//no diagonal into column 0, the band can start at the first column when one sequence is much shorter
+			if (i == lastCursors.icursor_ + 1 && j > 0) {
 				//just one down from last time, so normal diagonal
 				char ptrFlag;
 				//normal diag
@@ -1828,7 +1829,8 @@ alignCalc::MatCursor alignCalc::runNeedleDiagonalSaveStep(
 													ptrFlag);
 				parts.ScoreMatrix_[i][j].leftInheritPtr = ptrFlag;
    		}
-			if(j == lastCursors.jcursor_ + 1){
+			//no diagonal into row 0, the band can start at the first row when one sequence is much shorter
+			if(j == lastCursors.jcursor_ + 1 && i > 0){
 				//just one over from last time, so normal diagonal
 				char ptrFlag;
 				//normal diag
