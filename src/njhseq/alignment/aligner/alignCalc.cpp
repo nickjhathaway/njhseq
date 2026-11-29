@@ -2076,6 +2076,14 @@ void alignCalc::runNeedleDiagonalSave(
 									uint32_t inputAlignmentBlockSize,
 									uint32_t inputAlignmentBlockWalkbackSize,
                    alnParts& parts) {
+	//the band follows the alignment path in blocks that each start inputAlignmentBlockWalkbackSize back from where the
+	//last one ended, which assumes the path stays near the diagonal; when the lengths differ by that much the path has to
+	//leave the diagonal by that much (e.g. a short artifact read against a full length one), so align them in full
+	const auto lengthDiff = objA.size() > objB.size() ? objA.size() - objB.size() : objB.size() - objA.size();
+	if (lengthDiff >= inputAlignmentBlockWalkbackSize) {
+		runNeedleSave(objA, objB, parts);
+		return;
+	}
 	//the sequences can be longer than the size the matrix was made for, checked inline so there is no call unless it has to grow
 	if (std::max(objA.size(), objB.size()) + 1 >= parts.maxSize_) {
 		parts.setMaxSize(std::max(objA.size(), objB.size()) + 1);
