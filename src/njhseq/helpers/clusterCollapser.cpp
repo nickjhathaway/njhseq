@@ -21,6 +21,28 @@
 
 namespace njhseq {
 
+namespace {
+// length of the shortest unit that repeats to give seq
+uint32_t smallestRepeatUnit(const std::string & seq) {
+  for (uint32_t unit = 1; unit < seq.size(); ++unit) {
+    if (seq.size() % unit != 0) {
+      continue;
+    }
+    bool repeats = true;
+    for (uint32_t pos = unit; pos < seq.size(); ++pos) {
+      if (seq[pos] != seq[pos % unit]) {
+        repeats = false;
+        break;
+      }
+    }
+    if (repeats) {
+      return unit;
+    }
+  }
+  return seq.size();
+}
+}  // namespace
+
 void clusterCollapser::collapseTandems(std::vector<cluster> &processedReads,
                                        aligner &alignerObj,
                                        const collapseTandemsPars & pars) {
@@ -49,6 +71,17 @@ void clusterCollapser::collapseTandems(std::vector<cluster> &processedReads,
       // std::cout << "alignerObj.checkForTandemRepeatGap(): " << njh::colorBool(alignerObj.checkForTandemRepeatGap()) << std::endl;
 
       auto tandems = alignerObj.getTandemRepeatGapsForCurrentAlignment();
+      bool unitsInRange = true;
+      for (const auto & tandem : tandems) {
+        const auto unit = smallestRepeatUnit(tandem.second.gapedSequence_);
+        if (unit < pars.minRepeatUnitSize || (pars.maxRepeatUnitSize > 0 && unit > pars.maxRepeatUnitSize)) {
+          unitsInRange = false;
+          break;
+        }
+      }
+      if (!unitsInRange) {
+        continue;
+      }
       // std::cout << "tandems.size() : " << tandems.size()<< std::endl;
       // std::cout << "alignerObj.comp_.distances_.alignmentGaps_.size(): " << alignerObj.comp_.distances_.alignmentGaps_.size() << std::endl;
       // //alignerObj.checkForTandemRepeatGap()

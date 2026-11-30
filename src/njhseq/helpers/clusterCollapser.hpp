@@ -82,6 +82,8 @@ class clusterCollapser {
   	double freqCutoff{6};
   	comparison allowableMismatches;
   	uint32_t allowableTandems{1};
+  	uint32_t minRepeatUnitSize{1}; //!< smallest repeat unit a tandem gap may have
+  	uint32_t maxRepeatUnitSize{0}; //!< largest repeat unit a tandem gap may have, 0 for any
   	bool verbose{false};
   };
   static void collapseTandems(std::vector<cluster> &processedReads,
