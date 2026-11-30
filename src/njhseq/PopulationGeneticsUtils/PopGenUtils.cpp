@@ -165,6 +165,14 @@ TranslatorByAlignment::TranslatorByAlignmentResult collapseAndCallVariants(const
 		seqsUnableToBeMappedOut << njh::conToStr(translatedRes.seqsUnableToBeMapped_, "\n") << std::endl;
 		OutputStream seqsTranslationFilteredOut(njh::files::make_path(variantInfoDir, "seqsTranslationFiltered.txt"));
 		seqsTranslationFilteredOut << njh::conToStr(translatedRes.seqsTranslationFiltered_, "\n") << std::endl;
+		if(!translatedRes.seqsSplitOnNs_.empty()){
+			//seqs split at runs of N and aligned piece by piece (--splitOnNs)
+			OutputStream seqsSplitOnNsOut(njh::files::make_path(variantInfoDir, "seqsSplitOnNs.tab.txt"));
+			seqsSplitOnNsOut << "name\tcombination" << std::endl;
+			for(const auto & split : translatedRes.seqsSplitOnNs_){
+				seqsSplitOnNsOut << split.first << "\t" << split.second << std::endl;
+			}
+		}
 	}
 
 	//std::cout << __FILE__ << " " << __LINE__ << std::endl;

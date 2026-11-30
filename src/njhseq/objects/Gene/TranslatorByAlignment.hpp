@@ -167,20 +167,30 @@ public:
 		[[nodiscard]] SpanCoverage getComplexSpanCoverage(uint32_t pos, const std::string & ref) const;
 
 
+		/**
+		 * \brief count the bases, snps, insertions and deletions of an aligned sequence
+		 * \param maskedQueryChar a query character that isn't a call (e.g. N where a sequence split at Ns has no coverage), positions with it aren't counted as covered and aren't variants, '\0' for none
+		 */
 		void addVariantInfo(const std::string& alignedRefSeq,
 		                    const std::string& alignedQuerySeq,
 		                    uint32_t querySeqCount,
 		                    const std::unordered_map<std::string, uint32_t>& sampleReadCnts,
 		                    const comparison& comp,
-		                    uint32_t offSetStart);
+		                    uint32_t offSetStart,
+		                    char maskedQueryChar = '\0');
 
+		/**
+		 * \brief count the complex variants of an aligned sequence
+		 * \param maskedQueryChar a query character that isn't a call, complex spans with it aren't counted, '\0' for none
+		 */
 		void addComplexVariantInfo(const std::string& alignedRefSeq,
 		                           const std::string& alignedQuerySeq,
 		                           uint32_t querySeqCount,
 		                           const std::unordered_map<std::string, uint32_t>& sampleReadCnts,
 		                           const comparison& comp,
 		                           uint32_t offSetStart,
-		                           const std::vector<PosStartSize> & complexPositions);
+		                           const std::vector<PosStartSize> & complexPositions,
+		                           char maskedQueryChar = '\0');
 
 
 		void setFinals(const RunPars& rPars);
@@ -305,6 +315,10 @@ public:
 
 		uint32_t allowableStopCodons_ {1};
 
+		bool splitOnNs_ = false;/**< split sequences at runs of N, align each piece to the target region separately and combine them into one alignment, only for runs with a target region*/
+		uint32_t splitOnNsMinRunLength_ = 1;/**< the shortest run of N to split at*/
+		uint32_t splitOnNsMinPieceLength_ = 20;/**< pieces shorter than this aren't aligned, their positions count as not covered*/
+
 		/**
 		 * @brief Set the default options for translation by alignment
 		 * @param setUp the sequence option setter object
@@ -369,6 +383,9 @@ public:
 
 		VecStr seqsUnableToBeMapped_;
 		VecStr seqsTranslationFiltered_;/**< seqs aligned to a coding gene that no gene could translate, sorted, set by setSeqsTranslationFiltered() */
+
+		std::map<std::string, std::string> seqsSplitOnNs_;/**< seqs split at runs of N (TranslatorByAlignmentPars::splitOnNs_) to how their pieces were combined, e.g. pieces 2, aligned 2, overlap 3, uncovered 0*/
+		std::set<std::string> seqsSplitOnNsWithUncovered_;/**< seqs split at runs of N whose pieces left positions uncovered, those positions are N in the alignment and X in the translation and aren't counted*/
 
 		/**
 		 * \brief set seqsTranslationFiltered_ to the seqs in it or in filteredOffTranslations_ that have no translation in translations_, run after all translations are added
@@ -548,6 +565,44 @@ public:
 	                                 TranslatorByAlignmentResult & ret) const;
 
 	/**
+	 * \brief whether a sequence has a run of N (or n) at least minRunLength long
+	 */
+	static bool hasNRun(const std::string & seq, uint32_t minRunLength);
+
+	/**
+	 * \brief split a sequence at runs of N (or n), the pieces keep the sequence's name and are in the sequence's order
+	 * \param seq the sequence to split
+	 * \param minRunLength the shortest run of N to split at, shorter runs stay in the pieces
+	 * \param minPieceLength pieces shorter than this are left out
+	 * \return the pieces
+	 */
+	static std::vector<seqInfo> splitSeqOnNs(const seqInfo & seq, uint32_t minRunLength, uint32_t minPieceLength);
+
+	/**
+	 * \brief how the pieces of a sequence split at Ns were combined
+	 */
+	struct CombinedSplitRealignment {
+		ReAlignedSeq aln_;
+		uint32_t overlappingPositions_{0};/**< reference positions covered by more than one piece, the first piece's columns are used*/
+		uint32_t uncoveredPositions_{0};/**< reference positions between pieces that no piece covers, N in the query*/
+	};
+
+	/**
+	 * \brief combine the alignments of the pieces of one sequence to the same chromosome into one alignment from the first to the last reference position any piece covers
+	 * \details where pieces overlap the first piece in pieces with a column for the position is used, an insertion after a position is kept only if the same piece is also used for the next position, positions no piece covers are N in the query,
+	 * the comparison is redone on the combined alignment with N mismatches left out
+	 * \param pieces the alignments, in the order of the pieces in the sequence, all to the same chromosome and with no insertions at their ends
+	 * \param name the name of the sequence
+	 * \param tReader reader for the genome, for the reference bases no piece covers
+	 * \param alignerObj aligner to redo the comparison with
+	 * \return the combined alignment
+	 */
+	static CombinedSplitRealignment combineSplitRealignments(const std::vector<ReAlignedSeq> & pieces,
+	                                                         const std::string & name,
+	                                                         TwoBit::TwoBitFile & tReader,
+	                                                         aligner & alignerObj);
+
+	/**
 	 * \brief call the sequence and protein variants and type the sequences, run after all alignments and translations are in ret
 	 * \param minMaxPositionsPerChrom the regions covered by the alignments
 	 * \param tReader reader for the genome
@@ -621,6 +676,36 @@ TranslatorByAlignment::TranslatorByAlignmentResult TranslatorByAlignment::run(
 		for (const auto & seq : seqs) {
 			const auto & seqName = getSeqBase(seq).name_;
 			const auto seqLen = getSeqBase(seq).seq_.size();
+			if(pars_.splitOnNs_ && hasNRun(getSeqBase(seq).seq_, pars_.splitOnNsMinRunLength_)) {
+				//align each piece between the runs of N on its own and combine them into one alignment
+				std::vector<ReAlignedSeq> pieceAlns;
+				const auto pieces = splitSeqOnNs(getSeqBase(seq), pars_.splitOnNsMinRunLength_, pars_.splitOnNsMinPieceLength_);
+				for(const auto & piece : pieces) {
+					auto pieceAln = ReAlignedSeq::genRealignment(piece, refSeqRegion,
+						aligners.alignObj,
+						chromLengths, tReader,
+						rPars.realnPars);
+					if(pieceAln.alnRefSeq_.seq_.front() != '-' && pieceAln.alnRefSeq_.seq_.back() != '-') {
+						pieceAlns.emplace_back(pieceAln);
+					}
+				}
+				if(pieceAlns.empty()) {
+					ret.seqsUnableToBeMapped_.emplace_back(seqName);
+					continue;
+				}
+				auto combined = combineSplitRealignments(pieceAlns, seqName, tReader, aligners.alignObj);
+				ret.seqsSplitOnNs_[seqName] = njh::pasteAsStr("pieces=", pieces.size(), ";aligned=", pieceAlns.size(),
+					";overlappingPositions=", combined.overlappingPositions_, ";uncoveredPositions=", combined.uncoveredPositions_);
+				if(combined.uncoveredPositions_ > 0) {
+					ret.seqsSplitOnNsWithUncovered_.emplace(seqName);
+				}
+				const auto & results = combined.aln_;
+				minMaxPositionsPerChrom[results.gRegion_.chrom_].minPos_ = std::min(minMaxPositionsPerChrom[results.gRegion_.chrom_].minPos_,results.gRegion_.start_);
+				minMaxPositionsPerChrom[results.gRegion_.chrom_].maxPos_ = std::max(minMaxPositionsPerChrom[results.gRegion_.chrom_].maxPos_,results.gRegion_.end_);
+				ret.seqAlns_[seqName].emplace_back(results);
+				addTranslationsForAlignment(seqName, results, geneIdsToTranslate, setUp, aligners.protein_alignObj, ret);
+				continue;
+			}
 			auto results = ReAlignedSeq::genRealignment(seq, refSeqRegion,
 				aligners.forLength(averageLen, seqLen),
 				chromLengths, tReader,

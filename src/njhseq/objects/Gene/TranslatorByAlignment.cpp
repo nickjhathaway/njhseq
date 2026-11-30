@@ -54,6 +54,12 @@ void TranslatorByAlignment::TranslatorByAlignmentPars::setOptions(seqSetUp & set
 				"Just use the full protein for aligning, could be more time consuming ", false, "Translation Output");
 	setUp.setOption(allowableStopCodons_, "--allowableStopCodons",
 					"The number of stop codons to allow in a translation, if contains more than than the translation will be filtered off", false, "Translation Output");
+	setUp.setOption(splitOnNs_, "--splitOnNs",
+					"Split sequences at runs of N (e.g. reads joined with an N), align each piece to the target region separately and combine them into one alignment, where pieces overlap the first piece is used, positions no piece covers aren't counted; needs a target region (e.g. --genomicLocations)", false, "Translation Output");
+	setUp.setOption(splitOnNsMinRunLength_, "--splitOnNsMinRunLength",
+					"With --splitOnNs, the shortest run of N to split at", false, "Translation Output");
+	setUp.setOption(splitOnNsMinPieceLength_, "--splitOnNsMinPieceLength",
+					"With --splitOnNs, pieces shorter than this aren't aligned and their positions count as not covered", false, "Translation Output");
 
 	bool doNotWriteOutGeneInfos = false;
 	setUp.setOption(doNotWriteOutGeneInfos, "--doNotWriteOutGeneInfos",
@@ -1153,7 +1159,8 @@ void TranslatorByAlignment::VariantsInfo::addComplexVariantInfo(
 													 const std::unordered_map<std::string, uint32_t>& sampleReadCnts,
 													 const comparison& comp,
 													 uint32_t offSetStart,
-													 const std::vector<PosStartSize> & complexPositions) {
+													 const std::vector<PosStartSize> & complexPositions,
+													 const char maskedQueryChar) {
 	// seqInfo("ref",alignedRefSeq).outPutSeqAnsi(std::cout);
 	// seqInfo("query",alignedQuerySeq).outPutSeqAnsi(std::cout);
 	// for(auto & pos : complexPositions) {
@@ -1191,8 +1198,8 @@ void TranslatorByAlignment::VariantsInfo::addComplexVariantInfo(
 			//remove gaps from the sequences
 			removeGaps(refSeq);
 			removeGaps(querySeq);
-			//a span that is all gaps in the ref or the query isn't counted
-			if(!querySeq.empty() && !refSeq.empty()) {
+			//a span that is all gaps in the ref or the query isn't counted, nor one with a masked query character (not a call)
+			if(!querySeq.empty() && !refSeq.empty() && ('\0' == maskedQueryChar || std::string::npos == querySeq.find(maskedQueryChar))) {
 				if(querySeq == refSeq) {
 					complexRefCount[pos.start_][refSeq].alleleCount_ += querySeqCount;
 					for(const auto & sampleReadCnt : sampleReadCnts	) {
@@ -1217,7 +1224,8 @@ void TranslatorByAlignment::VariantsInfo::addVariantInfo(
 		uint32_t querySeqCount,
 		const std::unordered_map<std::string, uint32_t> & sampleReadCnts,
 		const comparison & comp,
-		uint32_t offSetStart
+		uint32_t offSetStart,
+		const char maskedQueryChar
 		){
 	//std::cout << __FILE__ << " " << __LINE__ << std::endl;
 	// seqInfo("", alignedRefSeq).outPutSeqAnsi(std::cout);
@@ -1226,6 +1234,10 @@ void TranslatorByAlignment::VariantsInfo::addVariantInfo(
 	const uint32_t queryAlnStart = alignedQuerySeq.find_first_not_of('-');
 	const uint32_t queryAlnEnd = alignedQuerySeq.find_last_not_of('-');
 	for(const auto seqPos : iter::range(queryAlnStart, queryAlnEnd + 1)){
+		if('\0' != maskedQueryChar && maskedQueryChar == alignedQuerySeq[seqPos]) {
+			//not a call, this position isn't covered by this sequence
+			continue;
+		}
 		if('-' != alignedRefSeq[seqPos]){ //skip over insertions
 			const uint32_t seqChromPosition = getRealPosForAlnPos(alignedRefSeq, seqPos) + offSetStart;
 			allBases[seqChromPosition][alignedQuerySeq[seqPos]] += querySeqCount;
@@ -1243,6 +1255,9 @@ void TranslatorByAlignment::VariantsInfo::addVariantInfo(
 		}
 	}
 	for(const auto & m : comp.distances_.mismatches_){
+		if('\0' != maskedQueryChar && maskedQueryChar == m.second.seqBase) {
+			continue;
+		}
 		snps[m.second.refBasePos + offSetStart][m.second.seqBase].alleleCount_ += querySeqCount;
 		for(const auto & sampleReadCnt : sampleReadCnts	) {
 			snps[m.second.refBasePos + offSetStart][m.second.seqBase].sampleReadCnts_[sampleReadCnt.first] += sampleReadCnt.second;
@@ -2207,6 +2222,178 @@ ReAlignedSeq::genRealignmentPars TranslatorByAlignment::genRealignParsForLength(
 	return ret;
 }
 
+namespace {
+bool isN(const char base) {
+	return 'N' == base || 'n' == base;
+}
+
+/**
+ * \brief one reference position of an alignment, the query base (or - for a deletion) and any inserted query bases after it
+ */
+struct RefPosColumn {
+	char ref_;
+	char query_;
+	std::string insertionAfter_;
+};
+
+/**
+ * \brief the columns of an alignment per reference position, the alignment can't start with an insertion
+ */
+std::vector<RefPosColumn> refPosColumns(const ReAlignedSeq & aln) {
+	const auto & ref = aln.alnRefSeq_.seq_;
+	const auto & query = aln.alnQuerySeq_.seq_;
+	std::vector<RefPosColumn> ret;
+	for (const auto pos : iter::range(ref.size())) {
+		if ('-' != ref[pos]) {
+			ret.emplace_back(RefPosColumn{ref[pos], query[pos], ""});
+		} else {
+			if (ret.empty()) {
+				std::stringstream ss;
+				ss << __PRETTY_FUNCTION__ << ", error " << "alignment of " << aln.querySeq_.name_ << " starts with an insertion" << "\n";
+				throw std::runtime_error{ss.str()};
+			}
+			ret.back().insertionAfter_.push_back(query[pos]);
+		}
+	}
+	return ret;
+}
+}  // namespace
+
+bool TranslatorByAlignment::hasNRun(const std::string & seq, const uint32_t minRunLength) {
+	uint32_t run = 0;
+	for (const auto base : seq) {
+		if (isN(base)) {
+			++run;
+			if (run >= std::max<uint32_t>(minRunLength, 1)) {
+				return true;
+			}
+		} else {
+			run = 0;
+		}
+	}
+	return false;
+}
+
+std::vector<seqInfo> TranslatorByAlignment::splitSeqOnNs(const seqInfo & seq, const uint32_t minRunLength, const uint32_t minPieceLength) {
+	std::vector<seqInfo> ret;
+	const auto minRun = std::max<uint32_t>(minRunLength, 1);
+	uint32_t pieceStart = 0;
+	uint32_t pos = 0;
+	auto addPiece = [&](uint32_t start, uint32_t end) {
+		if (end > start && end - start >= minPieceLength) {
+			ret.emplace_back(seq.getSubRead(start, end - start));
+		}
+	};
+	while (pos < seq.seq_.size()) {
+		if (isN(seq.seq_[pos])) {
+			uint32_t runEnd = pos;
+			while (runEnd < seq.seq_.size() && isN(seq.seq_[runEnd])) {
+				++runEnd;
+			}
+			if (runEnd - pos >= minRun) {
+				addPiece(pieceStart, pos);
+				pieceStart = runEnd;
+			}
+			pos = runEnd;
+		} else {
+			++pos;
+		}
+	}
+	addPiece(pieceStart, seq.seq_.size());
+	return ret;
+}
+
+TranslatorByAlignment::CombinedSplitRealignment TranslatorByAlignment::combineSplitRealignments(const std::vector<ReAlignedSeq> & pieces,
+	const std::string & name,
+	TwoBit::TwoBitFile & tReader,
+	aligner & alignerObj) {
+	if (pieces.empty()) {
+		std::stringstream ss;
+		ss << __PRETTY_FUNCTION__ << ", error " << "no pieces to combine for " << name << "\n";
+		throw std::runtime_error{ss.str()};
+	}
+	size_t start = std::numeric_limits<size_t>::max();
+	size_t end = 0;
+	std::vector<std::vector<RefPosColumn>> columns;
+	for (const auto & piece : pieces) {
+		if (piece.gRegion_.chrom_ != pieces.front().gRegion_.chrom_) {
+			std::stringstream ss;
+			ss << __PRETTY_FUNCTION__ << ", error " << "pieces of " << name << " aligned to different chromosomes, " << pieces.front().gRegion_.chrom_ << " and " << piece.gRegion_.chrom_ << "\n";
+			throw std::runtime_error{ss.str()};
+		}
+		start = std::min(start, piece.gRegion_.start_);
+		end = std::max(end, piece.gRegion_.end_);
+		columns.emplace_back(refPosColumns(piece));
+		if (columns.back().size() != piece.gRegion_.end_ - piece.gRegion_.start_) {
+			std::stringstream ss;
+			ss << __PRETTY_FUNCTION__ << ", error " << "alignment of a piece of " << name << " has " << columns.back().size() << " reference bases but its region is " << piece.gRegion_.end_ - piece.gRegion_.start_ << " long" << "\n";
+			throw std::runtime_error{ss.str()};
+		}
+	}
+	CombinedSplitRealignment ret;
+	//the piece used at each reference position, the first piece covering it
+	const auto noPiece = std::numeric_limits<uint32_t>::max();
+	std::vector<uint32_t> pieceAt(end - start, noPiece);
+	for (const auto pieceIdx : iter::range(pieces.size())) {
+		for (const auto pos : iter::range(pieces[pieceIdx].gRegion_.start_, pieces[pieceIdx].gRegion_.end_)) {
+			if (noPiece == pieceAt[pos - start]) {
+				pieceAt[pos - start] = pieceIdx;
+			} else {
+				++ret.overlappingPositions_;
+			}
+		}
+	}
+	GenomicRegion region = pieces.front().gRegion_;
+	region.start_ = start;
+	region.end_ = end;
+	region.uid_ = name;
+	auto forwardRegion = region;
+	forwardRegion.reverseSrand_ = false;
+	const auto refBases = forwardRegion.extractSeq(tReader).seq_;
+
+	std::string alnRef;
+	std::string alnQuery;
+	for (const auto relPos : iter::range(pieceAt.size())) {
+		const auto pieceIdx = pieceAt[relPos];
+		if (noPiece == pieceIdx) {
+			++ret.uncoveredPositions_;
+			alnRef.push_back(refBases[relPos]);
+			alnQuery.push_back('N');
+			continue;
+		}
+		const auto & column = columns[pieceIdx][start + relPos - pieces[pieceIdx].gRegion_.start_];
+		alnRef.push_back(column.ref_);
+		alnQuery.push_back(column.query_);
+		//keep an insertion only if it's inside the piece used, not at the junction to another piece
+		if (!column.insertionAfter_.empty() && relPos + 1 < pieceAt.size() && pieceIdx == pieceAt[relPos + 1]) {
+			alnRef.append(column.insertionAfter_.size(), '-');
+			alnQuery.append(column.insertionAfter_);
+		}
+	}
+	auto removeGaps = [](std::string str) {
+		str.erase(std::remove(str.begin(), str.end(), '-'), str.end());
+		return str;
+	};
+	ret.aln_.gRegion_ = region;
+	ret.aln_.alnRefSeq_ = seqInfo(forwardRegion.createUidFromCoordsStrand(), alnRef);
+	ret.aln_.alnQuerySeq_ = seqInfo(name, alnQuery);
+	ret.aln_.refSeq_ = seqInfo(forwardRegion.createUidFromCoordsStrand(), removeGaps(alnRef));
+	ret.aln_.querySeq_ = seqInfo(name, removeGaps(alnQuery));
+	alignerObj.alignObjectA_.seqBase_ = ret.aln_.alnRefSeq_;
+	alignerObj.alignObjectB_.seqBase_ = ret.aln_.alnQuerySeq_;
+	alignerObj.profileAlignment(ret.aln_.refSeq_, ret.aln_.querySeq_, false, false, false);
+	ret.aln_.comp_ = alignerObj.comp_;
+	//the uncovered positions aren't calls
+	for (auto mismatch = ret.aln_.comp_.distances_.mismatches_.begin(); mismatch != ret.aln_.comp_.distances_.mismatches_.end();) {
+		if ('N' == mismatch->second.seqBase) {
+			mismatch = ret.aln_.comp_.distances_.mismatches_.erase(mismatch);
+		} else {
+			++mismatch;
+		}
+	}
+	return ret;
+}
+
 TranslatorByAlignment::RunSetUp TranslatorByAlignment::setUpGenesForRun(const std::set<std::string> & ids,
 	uint64_t seqMaxLen,
 	TwoBit::TwoBitFile & tReader,
@@ -2320,6 +2507,10 @@ void TranslatorByAlignment::callVariantsForRun(const std::unordered_map<std::str
 		ret.seqVariants_.emplace(chromRegion.chrom_, VariantsInfo(chromRegion, refSeq));
 	}
 	watch.startNewLap("seq variant calling");
+	//seqs split at Ns with positions no piece covered have N there, which isn't a call
+	auto seqMaskedChar = [&ret](const std::string & seqName) {
+		return njh::in(seqName, ret.seqsSplitOnNsWithUncovered_) ? 'N' : '\0';
+	};
 	for(const auto & seqName : ret.seqAlns_){
 		for(const auto & aln : seqName.second){
 			uint32_t popCount = njh::mapAt(sampReadCountsForHaps, aln.querySeq_.name_).size();
@@ -2329,7 +2520,8 @@ void TranslatorByAlignment::callVariantsForRun(const std::unordered_map<std::str
 					popCount,
 					njh::mapAt(sampReadCountsForHaps, aln.querySeq_.name_),
 					aln.comp_,
-					aln.gRegion_.start_);
+					aln.gRegion_.start_,
+					seqMaskedChar(seqName.first));
 		}
 	}
 
@@ -2371,7 +2563,8 @@ void TranslatorByAlignment::callVariantsForRun(const std::unordered_map<std::str
 					njh::mapAt(sampReadCountsForHaps, aln.querySeq_.name_),
 					aln.comp_,
 					aln.gRegion_.start_,
-					complexPositionsPerChrom.at(aln.gRegion_.chrom_));
+					complexPositionsPerChrom.at(aln.gRegion_.chrom_),
+					seqMaskedChar(seqName.first));
 		}
 	}
 
@@ -2394,13 +2587,15 @@ void TranslatorByAlignment::callProteinVariantsForRun(const GetGenomicLocationsF
 				//should log which ones have messed up translations
 			} else {
 				auto popCount = njh::mapAt(sampReadCountsForHaps, seqName.first).size();
+				//seqs split at Ns with positions no piece covered translate those codons to X, which isn't a call
 				ret.proteinVariants_.at(transcript.first).addVariantInfo(
 						transcript.second.refAlnTranslation_.seq_,
 						transcript.second.queryAlnTranslation_.seq_,
 						popCount,
 						njh::mapAt(sampReadCountsForHaps, seqName.first),
 						transcript.second.comp_,
-						0);
+						0,
+						njh::in(seqName.first, ret.seqsSplitOnNsWithUncovered_) ? 'X' : '\0');
 			}
 		}
 	}
@@ -2495,6 +2690,11 @@ TranslatorByAlignment::TranslatorByAlignmentResult TranslatorByAlignment::run(
 		const SeqIOOptions & seqOpts,
 		const std::unordered_map<std::string, std::unordered_map<std::string, uint32_t>> & sampReadCountsForHaps,
 		const RunPars & rPars){
+	if(pars_.splitOnNs_) {
+		std::stringstream ss;
+		ss << __PRETTY_FUNCTION__ << ", error " << "splitting sequences at Ns needs a target region to align to (e.g. --genomicLocations), it isn't done when mapping to the whole genome" << "\n";
+		throw std::runtime_error{ss.str()};
+	}
 	njh::sys::requireExternalProgramThrow("samtools");
 	if(!pars_.useLastz_){
 		njh::sys::requireExternalProgramThrow("bowtie2");
