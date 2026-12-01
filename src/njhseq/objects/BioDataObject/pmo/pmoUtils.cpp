@@ -455,6 +455,16 @@ AddSpecimenMetaResults addSpecimenMeta(PortableMicrohaplotypeObject & pmoObj, co
 }
 
 namespace {
+//target_info gene_name has to match ^[A-z-._0-9:]+$, so other characters (e.g. the / of P48/45) become _
+std::string schemaSafeGeneField(std::string field) {
+	for (auto & letter : field) {
+		if (!std::isalnum(static_cast<unsigned char>(letter)) && '-' != letter && '.' != letter && '_' != letter) {
+			letter = '_';
+		}
+	}
+	return field;
+}
+
 //the genes of a gff by chromosome, as GENE_ID:GENE_NAME
 std::unordered_map<std::string, std::vector<std::pair<GenomicRegion, std::string>>> readGenes(const bfs::path & gffFnp) {
 	std::unordered_map<std::string, std::vector<std::pair<GenomicRegion, std::string>>> ret;
@@ -468,7 +478,8 @@ std::unordered_map<std::string, std::vector<std::pair<GenomicRegion, std::string
 			if (name.empty()) {
 				name = "NA";
 			}
-			ret[gRecord->seqid_].emplace_back(GenomicRegion(*gRecord), njh::pasteAsStr(urldecode(gRecord->getAttr("ID")), ":", name));
+			ret[gRecord->seqid_].emplace_back(GenomicRegion(*gRecord),
+					njh::pasteAsStr(schemaSafeGeneField(urldecode(gRecord->getAttr("ID"))), ":", schemaSafeGeneField(name)));
 		}
 		bool end = false;
 		while ('#' == reader.inFile_->peek()) {
@@ -581,7 +592,8 @@ AddTargetGenomeInfoResults addTargetGenomeInfo(PortableMicrohaplotypeObject & pm
 				}
 			}
 			if (!geneNames.empty()) {
-				target.gene_name_ = njh::conToStr(geneNames, ",");
+				//the schema's gene_name doesn't allow commas, :: joins genes since : already joins a gene's id and name
+				target.gene_name_ = njh::conToStr(geneNames, "::");
 				++ret.targetsWithGenes_;
 			}
 		}
