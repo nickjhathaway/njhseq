@@ -203,6 +203,7 @@ Json::Value MultiGenomeMapper::inputParameters::toJson() const{
 	ret["workingDirectory_"] = njh::json::toJson(workingDirectory_);
 	ret["keepTempFiles_"] = njh::json::toJson(keepTempFiles_);
 	ret["verbose_"] = njh::json::toJson(verbose_);
+	ret["minimap2IndexArgs_"] = njh::json::toJson(minimap2IndexArgs_);
 	ret["gffIntersectPars_"] = njh::json::toJson(gffIntersectPars_);
 	return ret;
 }
@@ -276,6 +277,7 @@ void MultiGenomeMapper::setUpGenomes() {
 	std::function<void()> setUpGenome = [&queueGenome,this](){
 		std::string genome = "";
 		BioCmdsUtils bioRunner(pars_.verbose_);
+		bioRunner.minimap2IndexArgs_ = pars_.minimap2IndexArgs_;
 		while(queueGenome.getVal(genome)){
 			genomes_.at(genome)->createTwoBit();
 			genomes_.at(genome)->buildBowtie2Index();
@@ -340,6 +342,7 @@ void MultiGenomeMapper::bioIndexAllGenomes() {
 	std::function<void()> setUpGenome = [&queueGenomePrograms, &run_results, &run_results_mut,this](){
 		std::pair<std::string, std::string> genome_program;
 		BioCmdsUtils bioRunner(pars_.verbose_);
+		bioRunner.minimap2IndexArgs_ = pars_.minimap2IndexArgs_;
 		std::vector<njh::sys::RunOutput> current_run_results;
 		while(queueGenomePrograms.getVal(genome_program)){
 			if ("bowtie2" == genome_program.second) {

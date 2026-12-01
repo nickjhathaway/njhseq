@@ -72,6 +72,8 @@ public:
 		bool keepTempFiles_ = false;
 		bool verbose_ = false;
 
+		std::string minimap2IndexArgs_ = "-x sr"; /**< options for `minimap2 -d`, see BioCmdsUtils::minimap2IndexArgs_ */
+
 		intersectBedLocsWtihGffRecordsPars gffIntersectPars_;
 
 		Json::Value toJson() const;

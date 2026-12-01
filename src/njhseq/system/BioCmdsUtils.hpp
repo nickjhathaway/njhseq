@@ -38,6 +38,10 @@ public:
 	bool verbose_ = false;
 	std::string fastqDumpCmd_ = "fastq-dump";
 	std::string fasterqDumpCmd_ = "fasterq-dump";
+	/**@brief options for `minimap2 -d`; an index keeps the k/w it was built with whatever -x it is mapped with, so the
+	 * preset here should match the reads (e.g. "-x map-ont" for nanopore, "-k15 -w10" for minimap2's plain -d defaults)
+	 */
+	std::string minimap2IndexArgs_ = "-x sr";
 
   njh::sys::RunOutput RunBowtie2Index(const bfs::path & genomeFnp) const;
   njh::sys::RunOutput RunMakeblastdb(const bfs::path & genomeFnp) const;
