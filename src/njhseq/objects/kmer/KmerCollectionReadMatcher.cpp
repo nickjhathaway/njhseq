@@ -34,7 +34,7 @@ size_t totalKmers(const KmerCollectionReadMatcher::Collections & collections) {
 
 KmerCollectionReadMatcher::KmerCollectionReadMatcher(const Collections & collections, uint32_t klen, bool useInvertedIndex, bool countUnique) :
 		collections_(collections), klen_(klen), useInvertedIndex_(useInvertedIndex), countUnique_(countUnique),
-		totalKmers_(totalKmers(collections)) {
+		totalKmers_(totalKmers(collections)), encoder_(klen) {
 	if (useInvertedIndex) {
 		index_ = KmerSetInvertedIndex::get(collections_);
 		if (nullptr != index_ && !index_->usable(collections_)) {
@@ -73,12 +73,12 @@ void KmerCollectionReadMatcher::addKmers(const std::string & seq, bool revComp, 
 	if (seq.size() <= klen_) {
 		return;
 	}
-	for (uint32_t pos = 0; pos < seq.size() - klen_ + 1; ++pos) {
-		match.kmers.emplace(hasher_.hash(seq, pos, klen_));
+	encoder_.forEachKmer(seq, [&match, revComp](size_t, uint64_t fwd, uint64_t rev) {
+		match.kmers.emplace(fwd);
 		if (revComp) {
-			match.kmersRevComp.emplace(hasher_.revCompHash(seq, pos, klen_));
+			match.kmersRevComp.emplace(rev);
 		}
-	}
+	});
 }
 
 void KmerCollectionReadMatcher::countFound(Match & match) const {

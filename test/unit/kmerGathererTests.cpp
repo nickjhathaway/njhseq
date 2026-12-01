@@ -71,20 +71,18 @@ struct TempDir {
 //reference: filtered forward strand k-mers of a sequence, then the reverse complements of those k-mers
 template<typename KMERS>
 void addFilteredReference(const KmerGatherer & gatherer, const std::string & seq, bool revComp, KMERS & kmers) {
-	SimpleKmerHash hasher;
 	const uint32_t klen = gatherer.pars_.kmerLength_;
+	TwoBitKmerEncoder encoder(klen);
 	if (seq.size() < klen) {
 		return;
 	}
 	for (uint32_t pos = 0; pos + klen <= seq.size(); ++pos) {
-		if (gatherer.passesFilters(seq.substr(pos, klen))) {
-			kmers.emplace(hasher.hash(seq.substr(pos, klen)));
-		}
-	}
-	if (revComp) {
-		for (uint32_t pos = 0; pos + klen <= seq.size(); ++pos) {
-			if (gatherer.passesFilters(seq.substr(pos, klen))) {
-				kmers.emplace(hasher.revCompHash(seq.substr(pos, klen)));
+		const auto kmer = seq.substr(pos, klen);
+		uint64_t code = 0;
+		if (gatherer.passesFilters(kmer) && encoder.encode(kmer, 0, code)) {
+			kmers.emplace(code);
+			if (revComp) {
+				kmers.emplace(encoder.encode(seqUtil::reverseComplement(kmer, "DNA")));
 			}
 		}
 	}
@@ -174,12 +172,12 @@ TEST_CASE("getHashedKmerCollectionsFromSeqs gathers both strands per collection"
 			{"short", {seqInfo("s3", "AC")}}};
 	auto collections = gatherer.getHashedKmerCollectionsFromSeqs(seqs);
 
-	SimpleKmerHash hasher;
+	TwoBitKmerEncoder encoder(5);
 	std::unordered_set<uint64_t> expected;
 	for (const auto & seq : seqs.at("one")) {
 		for (const auto & strand : {seq.seq_, seqUtil::reverseComplement(seq.seq_, "DNA")}) {
 			for (uint32_t pos = 0; pos + 5 <= strand.size(); ++pos) {
-				expected.emplace(hasher.hash(strand.substr(pos, 5)));
+				expected.emplace(encoder.encode(strand.substr(pos, 5)));
 			}
 		}
 	}
@@ -188,14 +186,20 @@ TEST_CASE("getHashedKmerCollectionsFromSeqs gathers both strands per collection"
 	REQUIRE(collections.at("short").empty());
 }
 
-TEST_CASE("getHashedKmerCollectionsFromSeqs upper cases sequences when allUpper_ is set", "[kmer][KmerGatherer]") {
+TEST_CASE("getHashedKmerCollectionsFromSeqs hashes case insensitively and skips k-mers with an N", "[kmer][KmerGatherer]") {
 	KmerGatherer::KmerGathererPars pars;
 	pars.kmerLength_ = 5;
 	std::unordered_map<std::string, std::vector<seqInfo>> lower{{"c", {seqInfo("s1", "acgtTGCAag")}}};
 	std::unordered_map<std::string, std::vector<seqInfo>> upper{{"c", {seqInfo("s1", "ACGTTGCAAG")}}};
-	REQUIRE(KmerGatherer(pars).getHashedKmerCollectionsFromSeqs(lower) != KmerGatherer(pars).getHashedKmerCollectionsFromSeqs(upper));
-	pars.allUpper_ = true;
-	REQUIRE(KmerGatherer(pars).getHashedKmerCollectionsFromSeqs(lower) == KmerGatherer(pars).getHashedKmerCollectionsFromSeqs(upper));
+	for (bool allUpper : {false, true}) {
+		pars.allUpper_ = allUpper;
+		REQUIRE(KmerGatherer(pars).getHashedKmerCollectionsFromSeqs(lower) == KmerGatherer(pars).getHashedKmerCollectionsFromSeqs(upper));
+	}
+	pars.noRevComp_ = true;
+	std::unordered_map<std::string, std::vector<seqInfo>> withN{{"c", {seqInfo("s1", "ACGTNTGCAAG")}}};
+	TwoBitKmerEncoder encoder(5);
+	std::unordered_set<uint64_t> expected{encoder.encode("TGCAA"), encoder.encode("GCAAG")};
+	REQUIRE(KmerGatherer(pars).getHashedKmerCollectionsFromSeqs(withN).at("c") == expected);
 }
 
 TEST_CASE("KmerCollectionReadMatcher counts all and unique k-mers and picks the best collection", "[kmer][KmerCollectionReadMatcher]") {
@@ -219,7 +223,6 @@ TEST_CASE("KmerCollectionReadMatcher counts all and unique k-mers and picks the 
 		//a read of A, given as its reverse complement
 		matcher.addKmers(seqUtil::reverseComplement(overlapA, "DNA"), true, match);
 		matcher.countFound(match);
-		SimpleKmerHash hasher;
 		for (uint32_t idx = 0; idx < matcher.names().size(); ++idx) {
 			const auto & name = matcher.names()[idx];
 			uint32_t expectedRevComp = 0;

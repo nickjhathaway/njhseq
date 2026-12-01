@@ -2,6 +2,7 @@
 #include "njhseq/objects/BioDataObject/pmo/pmoUtils.hpp"
 #include "njhseq/GenomeUtils/TargetGenomeAssignment.hpp"
 #include <fstream>
+#include <regex>
 
 using njhseq::VecStr;
 using njhseq::table;
@@ -456,7 +457,7 @@ struct TargetLocationsFixture {
 		{
 			std::ofstream out((dir_ / "gff" / "GenB.gff").string());
 			out << "##gff-version 3\n";
-			out << "chrB1\tsrc\tprotein_coding_gene\t1001\t1050\t.\t-\t.\tID=GENE1;Name=kelch13\n";
+			out << "chrB1\tsrc\tprotein_coding_gene\t1001\t1050\t.\t-\t.\tID=GENE1;Name=kelch/13\n";
 			out << "chrB1\tsrc\tmRNA\t1001\t1050\t.\t-\t.\tID=GENE1.1;Parent=GENE1\n";
 			out << "chrB1\tsrc\tncRNA_gene\t1060\t1200\t.\t+\t.\tID=GENE2\n";
 			out << "chrB1\tsrc\tprotein_coding_gene\t1081\t1090\t.\t+\t.\tID=GENE3;Name=outside\n";
@@ -541,8 +542,10 @@ TEST_CASE("addTargetGenomeInfo picks the genome with the fewest primer errors an
 	REQUIRE("-" == tarB.insert_location_->strand_.value());
 	REQUIRE("-" == tarB.forward_primer_.location_->strand_.value());
 	REQUIRE("+" == tarB.reverse_primer_.location_->strand_.value());
-	//genes in position order, NA for no Name, the mRNA isn't a gene and GENE3 starts at the insert's end
-	REQUIRE("GENE1:kelch13,GENE2:NA" == tarB.gene_name_.value());
+	//genes in position order joined by ::, NA for no Name, the mRNA isn't a gene and GENE3 starts at the insert's end,
+	//characters the schema's gene_name doesn't allow (the /) become _
+	REQUIRE("GENE1:kelch_13::GENE2:NA" == tarB.gene_name_.value());
+	REQUIRE(std::regex_match(tarB.gene_name_.value(), std::regex("^[A-z-._0-9:]+$")));
 	//mates get their window of the target, R2 on the other strand, and the genes of their window
 	const auto & tarBR1 = targetNamed(pmoObj, "tarB-R1");
 	REQUIRE(1050 == tarBR1.insert_location_->start_);
@@ -553,7 +556,7 @@ TEST_CASE("addTargetGenomeInfo picks the genome with the fewest primer errors an
 	REQUIRE(1020 == tarBR2.insert_location_->start_);
 	REQUIRE(1050 == tarBR2.insert_location_->end_);
 	REQUIRE("+" == tarBR2.insert_location_->strand_.value());
-	REQUIRE("GENE1:kelch13" == tarBR2.gene_name_.value());
+	REQUIRE("GENE1:kelch_13" == tarBR2.gene_name_.value());
 	REQUIRE(tarB.forward_primer_.location_->to_json() == tarBR2.forward_primer_.location_->to_json());
 
 	//same primer errors in both, by genome name

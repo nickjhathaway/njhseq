@@ -34,6 +34,7 @@
 #include "njhseq/objects/kmer/KmersSharedBlocks.hpp"
 #include "njhseq/objects/kmer/KmerUtils.hpp"
 #include "njhseq/objects/kmer/SimpleKmerHash.hpp"
+#include "njhseq/objects/kmer/TwoBitKmerEncoder.hpp"
 #include "njhseq/objects/kmer/KmerGatherer.hpp"
 #include "njhseq/objects/kmer/KmerSetInvertedIndex.hpp"
 #include "njhseq/objects/kmer/KmerCollectionReadMatcher.hpp"

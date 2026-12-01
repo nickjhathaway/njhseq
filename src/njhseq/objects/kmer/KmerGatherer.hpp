@@ -12,7 +12,7 @@
 
 #include "njhseq/common.h"
 #include "njhseq/programUtils/seqSetUp.hpp"
-#include "njhseq/objects/kmer/SimpleKmerHash.hpp"
+#include "njhseq/objects/kmer/TwoBitKmerEncoder.hpp"
 
 
 namespace njhseq {
@@ -31,13 +31,13 @@ public:
 				bool noRevComp, uint32_t numThreads,
 				std::set<char> allowableCharacters);
 		KmerGathererPars();
-		uint32_t kmerLength_{19}; ///< k-mer length, hashed k-mers can be at most 19
+		uint32_t kmerLength_{19}; ///< k-mer length, hashed k-mers can be at most 32 (TwoBitKmerEncoder::maxKlen)
 		uint32_t kmerLengthForEntropyCalc_{1}; ///< sub-k-mer length used when computing a k-mer's entropy for the filter
 		bool noRevComp_{false}; ///< only gather k-mers from the forward strand
 		uint32_t numThreads_{1};
 		std::set<char> allowableCharacters_{'A', 'C', 'G', 'T'}; ///< filter, k-mers must only contain these characters
 		double entropyFilter_{1.95}; ///< filter, k-mers must have an entropy above this (exclusive), 0 or below turns the entropy filter off
-		bool allUpper_ = false; ///< upper case sequences before gathering, otherwise lower case k-mers stay distinct and fail the allowable character filter
+		bool allUpper_ = false; ///< upper case sequences before gathering, otherwise lower case k-mers fail the allowable character filter (string k-mers also stay distinct; hashed k-mers are case insensitive)
 
 		void setOptions(seqSetUp & setUp);
 	};
@@ -147,10 +147,8 @@ private:
 		std::string seqName_;
 	};
 
-	SimpleKmerHash hasher_;
-
 	/**
-	 * @brief Throw if the k-mer length is too long for SimpleKmerHash
+	 * @brief Throw if the k-mer length can't be hashed by TwoBitKmerEncoder
 	 * @param funcName calling function, for the error message
 	 */
 	void checkKmerLengthForHashing(const std::string & funcName) const;
@@ -196,28 +194,17 @@ private:
 
 template<typename KMERS>
 void KmerGatherer::addHashedKmers(const std::string & seq, bool filter, KMERS & kmers, KMERS * revCompKmers) const {
-	if (seq.size() < pars_.kmerLength_) {
-		return;
-	}
-	const uint32_t kmerCount = seq.size() - pars_.kmerLength_ + 1;
-	//positions whose k-mer passed the filter, reused for the reverse complements
-	std::vector<bool> passed(nullptr != revCompKmers && filter ? kmerCount : 0, false);
-	for (uint32_t pos = 0; pos < kmerCount; ++pos) {
+	//k-mers TwoBitKmerEncoder can't encode (non-ACGT bases) are skipped whether filtering or not
+	const TwoBitKmerEncoder encoder(pars_.kmerLength_);
+	encoder.forEachKmer(seq, [this, &seq, filter, &kmers, revCompKmers](size_t pos, uint64_t fwd, uint64_t rev) {
 		if (filter && !passesFilters(seq.substr(pos, pars_.kmerLength_))) {
-			continue;
+			return;
 		}
-		if (!passed.empty()) {
-			passed[pos] = true;
+		kmers.emplace(fwd);
+		if (nullptr != revCompKmers) {
+			revCompKmers->emplace(rev);
 		}
-		kmers.emplace(hasher_.hash(seq, pos, pars_.kmerLength_));
-	}
-	if (nullptr != revCompKmers) {
-		for (uint32_t pos = 0; pos < kmerCount; ++pos) {
-			if (!filter || passed[pos]) {
-				revCompKmers->emplace(hasher_.revCompHash(seq, pos, pars_.kmerLength_));
-			}
-		}
-	}
+	});
 }
 
 template<typename KMERS>

@@ -8,7 +8,7 @@
  */
 
 #include "njhseq/common.h"
-#include "njhseq/objects/kmer/SimpleKmerHash.hpp"
+#include "njhseq/objects/kmer/TwoBitKmerEncoder.hpp"
 #include "njhseq/objects/kmer/KmerSetInvertedIndex.hpp"
 
 namespace njhseq {
@@ -74,7 +74,8 @@ public:
 	/**
 	 * @brief Add a sequence's hashed k-mers to match.kmers and, if revComp, its reverse complement's to match.kmersRevComp
 	 *
-	 * Sequences no longer than the k-mer length add nothing. Call more than once to pool k-mers, e.g. both mates of a pair.
+	 * Sequences no longer than the k-mer length add nothing, nor do k-mers TwoBitKmerEncoder can't encode (e.g. with an N).
+	 * Call more than once to pool k-mers, e.g. both mates of a pair.
 	 */
 	void addKmers(const std::string & seq, bool revComp, Match & match) const;
 
@@ -102,7 +103,7 @@ private:
 	bool useInvertedIndex_;
 	bool countUnique_;
 	size_t totalKmers_{0};
-	SimpleKmerHash hasher_;
+	TwoBitKmerEncoder encoder_;
 	std::shared_ptr<const KmerSetInvertedIndex> index_;
 	VecStr names_;
 	//only built when not using the index

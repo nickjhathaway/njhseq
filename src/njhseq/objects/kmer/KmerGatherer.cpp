@@ -44,10 +44,10 @@ KmerGatherer::KmerGatherer(KmerGathererPars pars) :
 }
 
 void KmerGatherer::checkKmerLengthForHashing(const std::string & funcName) const {
-	if (pars_.kmerLength_ > 19) {
+	if (0 == pars_.kmerLength_ || pars_.kmerLength_ > TwoBitKmerEncoder::maxKlen) {
 		std::stringstream ss;
 		ss << funcName << ", error "
-				<< "cannot do kmer lengths greater than 19" << "\n";
+				<< "kmer length must be 1 to " << TwoBitKmerEncoder::maxKlen << ", not " << pars_.kmerLength_ << "\n";
 		throw std::runtime_error { ss.str() };
 	}
 }

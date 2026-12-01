@@ -8,7 +8,7 @@
  */
 
 #include "njhseq/common.h"
-#include "njhseq/objects/kmer/SimpleKmerHash.hpp"
+#include "njhseq/objects/kmer/TwoBitKmerEncoder.hpp"
 
 namespace njhseq {
 
@@ -16,7 +16,8 @@ namespace njhseq {
  * @brief Reads and writes k-mer collection tables
  *
  * A k-mer collection table is a headerless, tab delimited table of 1) collection name, 2) k-mer, one row per k-mer.
- * Hashed k-mers (SimpleKmerHash) are written out as their k-mer strings and hashed again when read in.
+ * Hashed k-mers (TwoBitKmerEncoder codes) are written out as their k-mer strings and encoded again when read in. Every
+ * k-mer of a table has the same length; rows whose k-mer can't be encoded (e.g. contains an N) are skipped on reading.
  */
 class KmerCollectionIO {
 public:
@@ -27,17 +28,19 @@ public:
 	 * @param out the stream to write to
 	 * @param name the collection name for the first column
 	 * @param kmers the hashed k-mers
+	 * @param kmerLength the length of the k-mers the codes encode
 	 */
 	template<typename KMERS>
-	static void writeHashedCollection(std::ostream & out, const std::string & name, const KMERS & kmers);
+	static void writeHashedCollection(std::ostream & out, const std::string & name, const KMERS & kmers, uint32_t kmerLength);
 
 	/**
 	 * @brief Write every collection's hashed k-mers, collections in the map's order
 	 * @param out the stream to write to
 	 * @param collections collection name to its hashed k-mers
+	 * @param kmerLength the length of the k-mers the codes encode
 	 */
 	template<typename COLLECTIONS>
-	static void writeHashedCollections(std::ostream & out, const COLLECTIONS & collections);
+	static void writeHashedCollections(std::ostream & out, const COLLECTIONS & collections, uint32_t kmerLength);
 
 	/**
 	 * @brief The k-mer length of a table, from its first row
@@ -51,7 +54,7 @@ public:
 
 	/**
 	 * @brief Read a table into collection name to its hashed k-mers
-	 * @param kmerLength set to the length of the k-mer in the last row, or 0 if the table is empty
+	 * @param kmerLength set to the table's k-mer length, or 0 if the table is empty
 	 */
 	[[nodiscard]] static HashedCollections readHashedCollections(const bfs::path & tableFnp, uint32_t & kmerLength);
 
@@ -62,17 +65,17 @@ public:
 };
 
 template<typename KMERS>
-void KmerCollectionIO::writeHashedCollection(std::ostream & out, const std::string & name, const KMERS & kmers) {
-	SimpleKmerHash hasher;
+void KmerCollectionIO::writeHashedCollection(std::ostream & out, const std::string & name, const KMERS & kmers, uint32_t kmerLength) {
+	const TwoBitKmerEncoder encoder(kmerLength);
 	for (const auto & kmer : kmers) {
-		out << name << "\t" << hasher.reverseHash(kmer) << "\n";
+		out << name << "\t" << encoder.decode(kmer) << "\n";
 	}
 }
 
 template<typename COLLECTIONS>
-void KmerCollectionIO::writeHashedCollections(std::ostream & out, const COLLECTIONS & collections) {
+void KmerCollectionIO::writeHashedCollections(std::ostream & out, const COLLECTIONS & collections, uint32_t kmerLength) {
 	for (const auto & collection : collections) {
-		writeHashedCollection(out, collection.first, collection.second);
+		writeHashedCollection(out, collection.first, collection.second, kmerLength);
 	}
 }
 

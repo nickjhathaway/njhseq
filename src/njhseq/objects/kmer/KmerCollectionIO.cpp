@@ -18,6 +18,39 @@ void checkTwoColumns(const TableReader & reader, const std::string & funcName) {
 		throw std::runtime_error{ss.str()};
 	}
 }
+
+/**
+ * @brief Encodes a table's k-mers, its length set by the first k-mer; a k-mer of another length throws
+ */
+class TableKmerEncoder {
+public:
+	TableKmerEncoder(bfs::path tableFnp, std::string funcName) : tableFnp_(std::move(tableFnp)), funcName_(std::move(funcName)) {
+	}
+
+	/**
+	 * @return false if the k-mer can't be encoded
+	 */
+	bool encode(const std::string & kmer, uint64_t & code) {
+		if (nullptr == encoder_) {
+			encoder_ = std::make_unique<TwoBitKmerEncoder>(kmer.size());
+		} else if (kmer.size() != encoder_->klen()) {
+			std::stringstream ss;
+			ss << funcName_ << ", error, " << tableFnp_ << " has k-mers of length " << encoder_->klen() << " and " << kmer.size()
+				 << ", all k-mers in a table must be the same length" << "\n";
+			throw std::runtime_error{ss.str()};
+		}
+		return encoder_->encode(kmer, 0, code);
+	}
+
+	[[nodiscard]] uint32_t klen() const {
+		return nullptr == encoder_ ? 0 : encoder_->klen();
+	}
+
+private:
+	bfs::path tableFnp_;
+	std::string funcName_;
+	std::unique_ptr<TwoBitKmerEncoder> encoder_;
+};
 }  // namespace
 
 uint32_t KmerCollectionIO::getKmerLength(const bfs::path & tableFnp) {
@@ -32,26 +65,31 @@ KmerCollectionIO::HashedCollections KmerCollectionIO::readHashedCollections(cons
 
 KmerCollectionIO::HashedCollections KmerCollectionIO::readHashedCollections(const bfs::path & tableFnp, uint32_t & kmerLength) {
 	HashedCollections ret;
-	kmerLength = 0;
-	SimpleKmerHash hasher;
+	TableKmerEncoder encoder(tableFnp, __PRETTY_FUNCTION__);
 	TableReader reader(TableIOOpts::genTabFileIn(tableFnp, false));
 	checkTwoColumns(reader, __PRETTY_FUNCTION__);
 	VecStr row;
+	uint64_t code = 0;
 	while (reader.getNextRow(row)) {
-		kmerLength = row[1].size();
-		ret[row[0]].emplace(hasher.hash(row[1]));
+		if (encoder.encode(row[1], code)) {
+			ret[row[0]].emplace(code);
+		}
 	}
+	kmerLength = encoder.klen();
 	return ret;
 }
 
 std::unordered_set<uint64_t> KmerCollectionIO::readHashedKmers(const bfs::path & tableFnp) {
 	std::unordered_set<uint64_t> ret;
-	SimpleKmerHash hasher;
+	TableKmerEncoder encoder(tableFnp, __PRETTY_FUNCTION__);
 	TableReader reader(TableIOOpts::genTabFileIn(tableFnp, false));
 	checkTwoColumns(reader, __PRETTY_FUNCTION__);
 	VecStr row;
+	uint64_t code = 0;
 	while (reader.getNextRow(row)) {
-		ret.emplace(hasher.hash(row[1]));
+		if (encoder.encode(row[1], code)) {
+			ret.emplace(code);
+		}
 	}
 	return ret;
 }
