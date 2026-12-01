@@ -797,6 +797,9 @@ void SampleCollapseCollection::doPopulationClustering(
 	popCollapse_ = std::make_unique<collapse::populationCollapse>(input, popNames_.populationName_);
 
 	popCollapse_->popCluster(collapserObj, popColIters, "fraction", alignerObj);
+	if(popRepFromMembers_){
+		setPopRepsFromMembers();
+	}
 
 	std::unordered_map<std::string, uint32_t> clusterTotals;
 	for (const auto & clus : popCollapse_->collapsed_.clusters_) {
@@ -807,6 +810,116 @@ void SampleCollapseCollection::doPopulationClustering(
 	popCollapse_->collapsed_.info_.cois_.clear();
 	for(const auto & sampleCounts :clusterTotals){
 		popCollapse_->collapsed_.info_.updateCoi(sampleCounts.second);
+	}
+}
+
+void SampleCollapseCollection::setPopRepsFromMembers(uint32_t endFlank, double hpMinSampFrac, uint32_t hpMinSamps){
+	checkForPopCollapseThrow(__PRETTY_FUNCTION__);
+	//true when the sequences share at least endFlank bases at both ends, so they differ only inside the sequence
+	auto differOnlyInside = [endFlank](const std::string & seq1, const std::string & seq2){
+		const size_t minLen = std::min(seq1.size(), seq2.size());
+		size_t prefix = 0;
+		while(prefix < minLen && seq1[prefix] == seq2[prefix]){
+			++prefix;
+		}
+		size_t suffix = 0;
+		while(suffix < minLen - prefix && seq1[seq1.size() - 1 - suffix] == seq2[seq2.size() - 1 - suffix]){
+			++suffix;
+		}
+		return prefix >= endFlank && suffix >= endFlank;
+	};
+	//the sequence with every homopolymer run reduced to one base
+	auto condense = [](const std::string & seq){
+		std::string ret;
+		for(const auto base : seq){
+			if(ret.empty() || ret.back() != base){
+				ret.push_back(base);
+			}
+		}
+		return ret;
+	};
+	struct MemberSeqCounts {
+		double reads_{0};
+		std::set<std::string> samples_;
+		uint32_t firstPos_{0};
+	};
+	for(auto & clus : popCollapse_->collapsed_.clusters_){
+		if(clus.reads_.size() <= 1){
+			continue;
+		}
+		std::map<std::string, MemberSeqCounts> counts;
+		std::set<std::string> allSamples;
+		for(const auto pos : iter::range(clus.reads_.size())){
+			const auto & sub = clus.reads_[pos]->seqBase_;
+			auto search = counts.find(sub.seq_);
+			if(counts.end() == search){
+				search = counts.emplace(sub.seq_, MemberSeqCounts{}).first;
+				search->second.firstPos_ = pos;
+			}
+			search->second.reads_ += sub.cnt_;
+			search->second.samples_.emplace(sub.getOwnSampName());
+			allSamples.emplace(sub.getOwnSampName());
+		}
+		if(counts.size() <= 1){
+			continue;
+		}
+		const std::string & current = clus.seqBase_.seq_;
+		const std::string currentCondensed = condense(current);
+		//candidates differ from the current sequence only away from the ends, read-end length differences are left to the consensus
+		std::vector<std::map<std::string, MemberSeqCounts>::const_iterator> near;
+		std::vector<std::map<std::string, MemberSeqCounts>::const_iterator> homopolymerOnly;
+		for(auto it = counts.cbegin(); it != counts.cend(); ++it){
+			if(it->first == current || differOnlyInside(it->first, current)){
+				near.emplace_back(it);
+				if(condense(it->first) == currentCondensed){
+					homopolymerOnly.emplace_back(it);
+				}
+			}
+		}
+		bool hasHomopolymerVariant = false;
+		for(const auto & it : homopolymerOnly){
+			if(it->first != current){
+				hasHomopolymerVariant = true;
+			}
+		}
+		std::map<std::string, MemberSeqCounts>::const_iterator best = counts.cend();
+		//more samples, then more reads, then the lexically smaller sequence
+		auto moreSupport = [](const std::map<std::string, MemberSeqCounts>::const_iterator & a,
+				const std::map<std::string, MemberSeqCounts>::const_iterator & b){
+			if(a->second.samples_.size() != b->second.samples_.size()){
+				return a->second.samples_.size() > b->second.samples_.size();
+			}
+			if(a->second.reads_ != b->second.reads_){
+				return a->second.reads_ > b->second.reads_;
+			}
+			return a->first < b->first;
+		};
+		if(hasHomopolymerVariant){
+			//members that differ only in homopolymer lengths: the longest with enough samples, as nanopore tends to call homopolymers short
+			const double minSamps = std::max<double>(hpMinSamps, hpMinSampFrac * allSamples.size());
+			for(const auto & it : homopolymerOnly){
+				if(it->first != current && it->second.samples_.size() < minSamps){
+					continue;
+				}
+				if(counts.cend() == best
+						|| it->first.size() > best->first.size()
+						|| (it->first.size() == best->first.size() && moreSupport(it, best))){
+					best = it;
+				}
+			}
+		}else{
+			//otherwise the member in the most samples
+			for(const auto & it : near){
+				if(counts.cend() == best || moreSupport(it, best)){
+					best = it;
+				}
+			}
+		}
+		if(counts.cend() != best && best->first != current){
+			const auto & chosen = clus.reads_[best->second.firstPos_]->seqBase_;
+			clus.seqBase_.seq_ = chosen.seq_;
+			clus.seqBase_.qual_ = chosen.qual_;
+		}
 	}
 }
 

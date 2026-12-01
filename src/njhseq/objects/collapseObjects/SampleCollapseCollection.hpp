@@ -109,6 +109,7 @@ public:
 	bool keepSampleInfoInMemory_{false};
 	bool storeSampleStatesInMemory_{false}; /**< dumpSample keeps the sample's files in memory, writeSampleStatesToDisk() writes them*/
 	bool development_{false};
+	bool popRepFromMembers_{true}; /**< set each population haplotype's sequence to one of its member sample haplotypes (see setPopRepsFromMembers) instead of the unweighted consensus*/
 	VecStr passingSamples_;
 	VecStr lowRepCntSamples_;
 	//samples left out of population clustering for any other reason, sample -> the Exclude reason reported for its clusters
@@ -232,6 +233,19 @@ public:
 	void doPopulationClustering(const std::vector<sampleCluster> & input,
 			aligner & alignerObj, const collapser & collapserObj,
 			const CollapseIterations & popColIters);
+
+	/**@brief set each population cluster's sequence to one of its member sample haplotype sequences
+	 *
+	 * Only members that match the current sequence for at least endFlank bases at both ends are candidates.
+	 * When a candidate differs from the current sequence only in homopolymer lengths, the longest such member found in at least
+	 * hpMinSamps samples and hpMinSampFrac of the cluster's samples is used, otherwise the member found in the most samples.
+	 * Ties go to more samples, then more reads.
+	 *
+	 * @param endFlank bases at both ends a candidate has to share with the current sequence
+	 * @param hpMinSampFrac fraction of the cluster's samples a homopolymer length variant has to be in
+	 * @param hpMinSamps number of samples a homopolymer length variant has to be in
+	 */
+	void setPopRepsFromMembers(uint32_t endFlank = 10, double hpMinSampFrac = 0.2, uint32_t hpMinSamps = 2);
 
 	void dumpPopulation(bool dumpTable = true);
 	void dumpPopulation(const bfs::path& outputPopDir, bool dumpTable = true);
