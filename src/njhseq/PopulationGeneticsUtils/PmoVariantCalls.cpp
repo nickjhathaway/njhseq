@@ -129,6 +129,10 @@ AddVariantCallsToPmoResults addVariantCallsToPmo(pmo::PortableMicrohaplotypeObje
 		if (hasProtein) {
 			std::vector<pmo::ProteinVariant> proteinVariants;
 			for (const auto & aa : calls.fullAATypedWithCodonInfo_.at(nameSearch->second)) {
+				//for now stop codons are left out, the PMO schema's ref_seq/alt_seq (^[A-z-]+$) doesn't allow *
+				if ('*' == aa.refCod_.aa_ || '*' == aa.cod_.aa_) {
+					continue;
+				}
 				pmo::ProteinVariant variant;
 				//amino acid positions are 1-based with the end included, start and end are the same for one amino acid
 				variant.protein_location_ = genLocation(aa.transcriptName_, aa.zeroBasedPos_ + 1, aa.zeroBasedPos_ + 1,
