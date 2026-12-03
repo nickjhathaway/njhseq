@@ -28,8 +28,8 @@
 
 namespace njhseq {
 
-AlignmentResults::AlignmentResults(const BamTools::BamAlignment & bAln,
-		const BamTools::RefVector & refData,
+AlignmentResults::AlignmentResults(const BamAlignment & bAln,
+		const RefVector & refData,
 		bool keepPlusStrandOrientation) :
 		bAln_(bAln),
 		gRegion_(bAln, refData),
@@ -177,13 +177,13 @@ std::vector<std::shared_ptr<AlignmentResults>> gatherMapResults(
 
 std::vector<std::shared_ptr<AlignmentResults>> gatherMapResults(
 		const bfs::path & bamFnp, const bfs::path & twoBitFnp){
-	BamTools::BamReader bReader;
+	BamReader bReader;
 	bReader.Open(bamFnp.string());
 	checkBamOpenThrow(bReader, bamFnp.string());
 	TwoBit::TwoBitFile twobitReader(twoBitFnp);
 	auto twobitSeqNames = twobitReader.sequenceNames();
 	auto bRefData = bReader.GetReferenceData();
-	BamTools::BamAlignment bAln;
+	BamAlignment bAln;
 	std::vector<std::shared_ptr<AlignmentResults>> ret;
 	while (bReader.GetNextAlignment(bAln)) {
 		if (bAln.IsMapped()) {

@@ -274,9 +274,9 @@ public:
 		if (beds.size() > 1) {
 			ret.emplace_back(GenomicRegion(getRef(beds.front())));
 			for (const auto regPos: iter::range<uint32_t>(1, beds.size())) {
-				//merge if they overlap or start where the last region starts
+				//merge if they overlap or start where the last region ends, keeping the end of a region contained in the last
 				if (ret.back().overlaps(getRef(beds[regPos])) || ret.back().end_ == getRef(beds[regPos]).chromStart_) {
-					ret.back().end_ = getRef(beds[regPos]).chromEnd_;
+					ret.back().end_ = std::max<size_t>(ret.back().end_, getRef(beds[regPos]).chromEnd_);
 				} else {
 					ret.emplace_back(GenomicRegion(getRef(beds[regPos])));
 				}

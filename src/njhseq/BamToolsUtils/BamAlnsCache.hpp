@@ -26,25 +26,25 @@
 //
 
 
-#include <api/BamAlignment.h>
+#include "njhseq/HtsUtils.h"
 #include "njhseq/common.h"
 
 namespace njhseq {
 
 
-/**@brief Simple class to hold BamTools::BamAlignment in an unordered_map
+/**@brief Simple class to hold BamAlignment in an unordered_map
  *
  */
 class BamAlnsCache{
 protected:
-	std::unordered_map<std::string, std::shared_ptr<BamTools::BamAlignment>> cache_; /**< The cache of alignments */
+	std::unordered_map<std::string, std::shared_ptr<BamAlignment>> cache_; /**< The cache of alignments */
 public:
 
 	/**@brief Add alignment to the cache
 	 *
 	 * @param aln The alignment to add
 	 */
-	virtual void add(const BamTools::BamAlignment & aln);
+	virtual void add(const BamAlignment & aln);
 	/**@brief Remove an alignment from the cache
 	 *
 	 * @param name The name of the alignment to remove
@@ -63,7 +63,7 @@ public:
 	 * @param name The name of the alignment to get
 	 * @return
 	 */
-	std::shared_ptr<BamTools::BamAlignment> get(const std::string & name);
+	std::shared_ptr<BamAlignment> get(const std::string & name);
 
 	/**@brief Get a vector of the names of the alignments in the cache
 	 *
@@ -82,7 +82,7 @@ public:
 	 */
 	std::unordered_map<int32_t, int32_t> getMaxEndPos() const;
 
-	using size_type = std::unordered_map<std::string, BamTools::BamAlignment>::size_type;
+	using size_type = std::unordered_map<std::string, BamAlignment>::size_type;
 
 	template<typename T>
 	friend typename T::size_type len(const T & cache);

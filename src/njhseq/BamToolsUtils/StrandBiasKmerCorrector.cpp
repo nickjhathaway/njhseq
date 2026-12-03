@@ -80,7 +80,7 @@ StrandBiasKmerCorrector::StrandBiasKmerCorrector(const StrandBiasKmerCorrectionP
 	}
 }
 
-bool StrandBiasKmerCorrector::alnEligible(const BamTools::BamAlignment & aln) {
+bool StrandBiasKmerCorrector::alnEligible(const BamAlignment & aln) {
 	if (!aln.IsPrimaryAlignment()) {
 		return false;
 	}
@@ -90,7 +90,7 @@ bool StrandBiasKmerCorrector::alnEligible(const BamTools::BamAlignment & aln) {
 	return aln.IsPaired() && aln.IsMateMapped();
 }
 
-bool StrandBiasKmerCorrector::alnIsPlusOriented(const BamTools::BamAlignment & aln) {
+bool StrandBiasKmerCorrector::alnIsPlusOriented(const BamAlignment & aln) {
 	if (aln.IsMapped()) {
 		return true;
 	}
@@ -99,7 +99,7 @@ bool StrandBiasKmerCorrector::alnIsPlusOriented(const BamTools::BamAlignment & a
 	return aln.IsReverseStrand() != aln.IsMateReverseStrand();
 }
 
-bool StrandBiasKmerCorrector::alnSeqStrandIsReverse(const BamTools::BamAlignment & aln) {
+bool StrandBiasKmerCorrector::alnSeqStrandIsReverse(const BamAlignment & aln) {
 	if (aln.IsMapped()) {
 		return aln.IsReverseStrand();
 	}
@@ -1010,7 +1010,7 @@ uint32_t StrandBiasKmerCorrector::applyToSeq(std::string & plusSeq) const {
 	return edited;
 }
 
-uint32_t StrandBiasKmerCorrector::correct(BamTools::BamAlignment & aln) const {
+uint32_t StrandBiasKmerCorrector::correct(BamAlignment & aln) const {
 	if (passes_.empty() || !alnEligible(aln) || aln.QueryBases.size() < pars_.kLen_) {
 		return 0;
 	}

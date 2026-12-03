@@ -49,8 +49,8 @@ public:
 
 	std::vector<GenomicRegion> getRegionsLargestOnTop() const;
 
-	void increaseCounts(const std::vector<BamTools::BamAlignment> & bAlns,
-			const BamTools::RefVector & refData);
+	void increaseCounts(const std::vector<BamAlignment> & bAlns,
+			const RefVector & refData);
 
 	std::set<std::string> getIntersectingGffIds(const bfs::path &gffFnp, const VecStr &features = {"gene", "protein_coding_gene"}) const;
 

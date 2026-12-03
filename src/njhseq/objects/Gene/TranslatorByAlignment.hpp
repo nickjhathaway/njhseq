@@ -407,12 +407,12 @@ public:
 
 
 //	std::unordered_map<std::string, TranslateSeqRes> translateBasedOnAlignment(
-//			const BamTools::BamAlignment & bAln,
+//			const BamAlignment & bAln,
 //			const GeneFromGffs & currentGene,
 //			const std::unordered_map<std::string, std::shared_ptr<GeneSeqInfo>> & transcriptInfosForGene,
 //			TwoBit::TwoBitFile & tReader,
 //			aligner & alignerObj,
-//			const BamTools::RefVector & refData);
+//			const RefVector & refData);
 
 	static std::unordered_map<std::string, TranslateSeqRes> translateBasedOnAlignment(
 			const ReAlignedSeq & realigned,

@@ -87,17 +87,17 @@ public:
 	};
 
 	struct BamExtractSeqsResultsAlns : public ExtractCounts{
-		std::vector<std::pair<BamTools::BamAlignment, BamTools::BamAlignment>> pairs_;
-		std::vector<std::pair<BamTools::BamAlignment, BamTools::BamAlignment>> pairsMateUnmapped_;
-		std::vector<BamTools::BamAlignment> singlets_;
+		std::vector<std::pair<BamAlignment, BamAlignment>> pairs_;
+		std::vector<std::pair<BamAlignment, BamAlignment>> pairsMateUnmapped_;
+		std::vector<BamAlignment> singlets_;
 
-		std::vector<BamTools::BamAlignment> thrownAwayMates_;
+		std::vector<BamAlignment> thrownAwayMates_;
 
-		std::vector<std::pair<BamTools::BamAlignment, BamTools::BamAlignment>> pairsUnmapped_;
-		std::vector<BamTools::BamAlignment> singletsUnmapped_;
+		std::vector<std::pair<BamAlignment, BamAlignment>> pairsUnmapped_;
+		std::vector<BamAlignment> singletsUnmapped_;
 
-		std::vector<std::pair<BamTools::BamAlignment, BamTools::BamAlignment>> inversePairs_;
-		std::vector<std::pair<BamTools::BamAlignment, BamTools::BamAlignment>> discordantPairs_;
+		std::vector<std::pair<BamAlignment, BamAlignment>> inversePairs_;
+		std::vector<std::pair<BamAlignment, BamAlignment>> discordantPairs_;
 
 	};
 
@@ -128,7 +128,7 @@ public:
 	BamExtractor(bool verbose = false);
 
 
-	static uint32_t getAlnLen(const BamTools::BamAlignment bAln);
+	static uint32_t getAlnLen(const BamAlignment bAln);
 
 	BamExtractSeqsResults extractReadsFromBamRegion(
 			const bfs::path & bamFnp,
@@ -155,7 +155,7 @@ public:
 			double percInRegion) const;
 
 	BamExtractSeqsResultsAlns extractReadsFromBamRegionAlns(
-		BamTools::BamReader & bam,
+		BamReader & bam,
 		const GenomicRegion & region,
 		double percInRegion) const;
 
@@ -238,7 +238,7 @@ public:
 
 	/**@brief Build the strand-bias k-mer correction passes for the regions, read-only passes over the BAM.
 	 * Stops as soon as a pass finds no corrections or after maxPasses_. Nothing is written. */
-	static void buildStrandBiasKmerCorrectionPasses(BamTools::BamReader & bReader,
+	static void buildStrandBiasKmerCorrectionPasses(BamReader & bReader,
 			const std::vector<GenomicRegion> & regions,
 			const extractReadsWtihCrossRegionMappingPars & extractPars,
 			StrandBiasKmerCorrector & corrector);
@@ -249,7 +249,7 @@ public:
 			const extractReadsWtihCrossRegionMappingPars & extractPars);
 
 	ExtractedFilesOpts extractReadsWtihCrossRegionMapping(
-			BamTools::BamReader & bReader,
+			BamReader & bReader,
 			const OutOptions & outOpts,
 			const std::vector<GenomicRegion> & regions,
 			const extractReadsWtihCrossRegionMappingPars & extractPars);

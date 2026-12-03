@@ -20,8 +20,8 @@ std::string reversed(const std::string & seq) {
 	return std::string(seq.rbegin(), seq.rend());
 }
 
-BamTools::BamAlignment makeAln(const std::string & seq, int32_t pos, const std::vector<BamTools::CigarOp> & cigar) {
-	BamTools::BamAlignment aln;
+njhseq::BamAlignment makeAln(const std::string & seq, int32_t pos, const std::vector<njhseq::CigarOp> & cigar) {
+	njhseq::BamAlignment aln;
 	aln.Name = "read";
 	aln.QueryBases = seq;
 	aln.Qualities = std::string(seq.size(), 'I');
@@ -92,10 +92,10 @@ TEST_CASE("a low complexity clip next to a low complexity anchor is held to the 
 }
 
 TEST_CASE("trimming to a region keeps soft clipped bases that sit inside the region", "[trimAlnSeqToRegion]") {
-	BamTools::RefVector refData{BamTools::RefData("chr", 10000)};
+	njhseq::RefVector refData{njhseq::RefData("chr", 10000)};
 	GenomicRegion region("reg", "chr", 100, 400, false);
 	const std::string seq = randomSeq(100, 11);
-	using BamTools::CigarOp;
+	using njhseq::CigarOp;
 
 	SECTION("leading clip well inside the region is kept whole") {
 		auto aln = makeAln(seq, 200, {CigarOp('S', 20), CigarOp('M', 80)});
@@ -119,9 +119,9 @@ TEST_CASE("trimming to a region keeps soft clipped bases that sit inside the reg
 	}
 	SECTION("each clip is kept or dropped by the keep function") {
 		auto aln = makeAln(seq, 200, {CigarOp('S', 20), CigarOp('M', 60), CigarOp('S', 20)});
-		std::function<bool(const BamTools::BamAlignment &, bool)> leadingOnly = [](const BamTools::BamAlignment &, bool leading) { return leading; };
+		std::function<bool(const njhseq::BamAlignment &, bool)> leadingOnly = [](const njhseq::BamAlignment &, bool leading) { return leading; };
 		REQUIRE(trimAlnSeqToRegion(aln, region, refData, leadingOnly).seq_ == seq.substr(0, 80));
-		REQUIRE(trimAlnSeqToRegion(aln, region, refData, std::function<bool(const BamTools::BamAlignment &, bool)>{}).seq_ == seq.substr(20, 60));
+		REQUIRE(trimAlnSeqToRegion(aln, region, refData, std::function<bool(const njhseq::BamAlignment &, bool)>{}).seq_ == seq.substr(20, 60));
 	}
 	SECTION("explained clips without a genome are all dropped") {
 		SoftClipFilterPars pars;
@@ -138,9 +138,9 @@ TEST_CASE("trimming to a region keeps soft clipped bases that sit inside the reg
 }
 
 TEST_CASE("soft clip filter modes", "[SoftClipFilter]") {
-	BamTools::RefVector refData{BamTools::RefData("chr", 100000), BamTools::RefData("chr2", 100000)};
+	njhseq::RefVector refData{njhseq::RefData("chr", 100000), njhseq::RefData("chr2", 100000)};
 	GenomicRegion region("reg", "chr", 1000, 2000, false);
-	using BamTools::CigarOp;
+	using njhseq::CigarOp;
 	const std::string seq = randomSeq(150, 3);
 	auto clipped = makeAln(seq, 1500, {CigarOp('S', 60), CigarOp('M', 90)});
 	auto unclipped = makeAln(seq, 1500, {CigarOp('S', 10), CigarOp('M', 140)});

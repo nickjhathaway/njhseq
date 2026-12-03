@@ -32,7 +32,7 @@
 namespace njhseq {
 
 
-/**@brief Simple class to hold BamTools::BamAlignment in an unordered_map and the region associated with
+/**@brief Simple class to hold BamAlignment in an unordered_map and the region associated with
  *
  */
 class BamAlnsCacheWithRegion : public BamAlnsCache{
@@ -48,19 +48,19 @@ public:
 	 * @param aln The alignment to add
 	 * @param region The region associated with alignment
 	 */
-	virtual void addWithRegion(const BamTools::BamAlignment & aln, const GenomicRegion & region);
+	virtual void addWithRegion(const BamAlignment & aln, const GenomicRegion & region);
 
 	/**@brief Add alignment to the cache
 	 *
 	 * @param aln The alignment to add
 	 * @param region The region associated with alignment
 	 */
-	virtual void addWithRegion(const BamTools::BamAlignment & aln, const std::shared_ptr<GenomicRegion> & region);
+	virtual void addWithRegion(const BamAlignment & aln, const std::shared_ptr<GenomicRegion> & region);
 
 
 	template<typename T=bool>
-	void add(const BamTools::BamAlignment & aln){
-		static_assert (fail<T>::value, "Do not use BamAlnsCacheWithRegion::add(const BamTools::BamAlignment & aln)!, use BamAlnsCacheWithRegion::addWithRegion(const BamTools::BamAlignment & aln, const GenomicRegion & region)");
+	void add(const BamAlignment & aln){
+		static_assert (fail<T>::value, "Do not use BamAlnsCacheWithRegion::add(const BamAlignment & aln)!, use BamAlnsCacheWithRegion::addWithRegion(const BamAlignment & aln, const GenomicRegion & region)");
 	}
 
 	/**@brief Remove an alignment from the cache
@@ -77,7 +77,7 @@ public:
 	std::shared_ptr<GenomicRegion> getRegion(const std::string & name);
 
 
-	using size_type = std::unordered_map<std::string, BamTools::BamAlignment>::size_type;
+	using size_type = std::unordered_map<std::string, BamAlignment>::size_type;
 
 	template<typename T>
 	friend typename T::size_type len(const T & cache);

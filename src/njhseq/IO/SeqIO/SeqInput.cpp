@@ -360,8 +360,8 @@ void SeqInput::openInLockFree() {
 		openPrimSec();
 		break;
 	case SeqIOOptions::inFormats::BAM:
-		bReader_ = std::make_unique<BamTools::BamReader>();
-		aln_ = std::make_unique<BamTools::BamAlignment>();
+		bReader_ = std::make_unique<BamReader>();
+		aln_ = std::make_unique<BamAlignment>();
 		bReader_->Open(ioOptions_.firstName_.string());
 		if (!bReader_->IsOpen()) {
 			failedToOpen = true;
@@ -502,8 +502,8 @@ bool SeqInput::readNextRead(PairedRead & seq) {
 	return false;
 }
 
-bool SeqInput::readNextBam(BamTools::BamReader & bReader, seqInfo& read,
-		BamTools::BamAlignment & aln, bool processed) {
+bool SeqInput::readNextBam(BamReader & bReader, seqInfo& read,
+		BamAlignment & aln, bool processed) {
 	bool succes = bReader.GetNextAlignment(aln);
 	if (succes) {
 		//read = seqInfo(aln.Name, aln.QueryBases, aln.Qualities, SangerQualOffset);

@@ -28,13 +28,13 @@
 
 namespace njhseq {
 
-void BamAlnsCacheWithRegion::addWithRegion(const BamTools::BamAlignment & aln, const GenomicRegion & region){
-	cache_[aln.Name] = std::make_shared<BamTools::BamAlignment>(aln);
+void BamAlnsCacheWithRegion::addWithRegion(const BamAlignment & aln, const GenomicRegion & region){
+	cache_[aln.Name] = std::make_shared<BamAlignment>(aln);
 	regionCache_[aln.Name] = std::make_shared<GenomicRegion>(region);
 }
 
-void BamAlnsCacheWithRegion::addWithRegion(const BamTools::BamAlignment & aln, const std::shared_ptr<GenomicRegion> & region){
-	cache_[aln.Name] = std::make_shared<BamTools::BamAlignment>(aln);
+void BamAlnsCacheWithRegion::addWithRegion(const BamAlignment & aln, const std::shared_ptr<GenomicRegion> & region){
+	cache_[aln.Name] = std::make_shared<BamAlignment>(aln);
 	regionCache_[aln.Name] = region;
 }
 

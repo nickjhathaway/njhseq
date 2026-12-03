@@ -41,16 +41,16 @@ namespace njhseq {
  * @param keepClip decides per clip (leading is true for the clip at the start of the alignment) whether it's kept,
  * an empty function drops all soft clipped bases
  */
-seqInfo trimAlnSeqToRegion(const BamTools::BamAlignment & bAln,
+seqInfo trimAlnSeqToRegion(const BamAlignment & bAln,
 		const GenomicRegion & region,
-		const BamTools::RefVector & refData,
-		const std::function<bool(const BamTools::BamAlignment &, bool)> & keepClip);
+		const RefVector & refData,
+		const std::function<bool(const BamAlignment &, bool)> & keepClip);
 
 /**@brief keep all soft clips that fit in the region when keepInternalSoftClips is true, otherwise drop them all
  */
-seqInfo trimAlnSeqToRegion(const BamTools::BamAlignment & bAln,
+seqInfo trimAlnSeqToRegion(const BamAlignment & bAln,
 		const GenomicRegion & region,
-		const BamTools::RefVector & refData,
+		const RefVector & refData,
 		bool keepInternalSoftClips);
 
 /**@brief Is a soft clip a tandem repeat extension, i.e. more copies of a repeat that the alignment ends in
@@ -136,35 +136,35 @@ public:
 	SoftClipFilter(const SoftClipFilterPars & pars,
 			uint32_t hardCutOff,
 			double percentageCutOff,
-			const BamTools::RefVector & refData);
+			const RefVector & refData);
 
-	bool passes(const BamTools::BamAlignment & bAln, const GenomicRegion & region);
+	bool passes(const BamAlignment & bAln, const GenomicRegion & region);
 
 	/**@brief whether to keep a clip when trimming to the region, by SoftClipFilterPars::trimClips_
 	 * @param leading the clip at the start of the alignment, otherwise the one at the end
 	 */
-	bool keepClipWhenTrimming(const BamTools::BamAlignment & bAln, bool leading);
+	bool keepClipWhenTrimming(const BamAlignment & bAln, bool leading);
 
 	/**@brief is the leading or trailing clip a tandem repeat extension, false without a genome or when the clip is shorter than tandem_.minClipLen_
 	 */
-	bool clipIsTandemExtension(const BamTools::BamAlignment & bAln, bool leading);
+	bool clipIsTandemExtension(const BamAlignment & bAln, bool leading);
 
 	uint64_t failedHardCutOff_{0};
 	uint64_t rescued_{0};
 
 	/**@brief leading and trailing soft clip lengths, skipping over any hard clips */
-	static std::pair<uint32_t, uint32_t> softClipLens(const BamTools::BamAlignment & bAln);
+	static std::pair<uint32_t, uint32_t> softClipLens(const BamAlignment & bAln);
 
 private:
 	SoftClipFilterPars pars_;
 	uint32_t hardCutOff_;
 	double percentageCutOff_;
-	const BamTools::RefVector & refData_;
+	const RefVector & refData_;
 	std::unique_ptr<TwoBit::TwoBitFile> tReader_;
 
-	bool passesHardCutOff(const BamTools::BamAlignment & bAln) const;
-	bool passesSA(const BamTools::BamAlignment & bAln, const GenomicRegion & region, bool inverseIsChimeric) const;
-	bool passesTandem(const BamTools::BamAlignment & bAln);
+	bool passesHardCutOff(const BamAlignment & bAln) const;
+	bool passesSA(const BamAlignment & bAln, const GenomicRegion & region, bool inverseIsChimeric) const;
+	bool passesTandem(const BamAlignment & bAln);
 	std::string getRef(const std::string & chrom, uint32_t start, uint32_t end);
 };
 

@@ -18,7 +18,7 @@ namespace njhseq {
 class ReAlignedSeq{
 public:
 
-	BamTools::BamAlignment bAln_;
+	BamAlignment bAln_;
 
 	GenomicRegion gRegion_;
 
@@ -36,8 +36,8 @@ public:
 	};
 
 
-  static ReAlignedSeq genRealignment(const BamTools::BamAlignment &bAln,
-                                     const BamTools::RefVector &refData,
+  static ReAlignedSeq genRealignment(const BamAlignment &bAln,
+                                     const RefVector &refData,
                                      aligner &alignerObj,
                                      const std::unordered_map<std::string, uint32_t> &chromLengths,
                                      TwoBit::TwoBitFile &tReader,

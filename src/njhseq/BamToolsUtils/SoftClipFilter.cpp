@@ -31,7 +31,7 @@ namespace njhseq {
 
 namespace {
 
-std::vector<uint8_t> qualsFromBam(const BamTools::BamAlignment & bAln, uint32_t start, uint32_t len) {
+std::vector<uint8_t> qualsFromBam(const BamAlignment & bAln, uint32_t start, uint32_t len) {
 	std::vector<uint8_t> ret;
 	ret.reserve(len);
 	bool hasQuals = bAln.Qualities.size() == bAln.QueryBases.size();
@@ -47,18 +47,18 @@ std::string reversed(const std::string & seq) {
 
 }  // namespace
 
-seqInfo trimAlnSeqToRegion(const BamTools::BamAlignment & bAln,
+seqInfo trimAlnSeqToRegion(const BamAlignment & bAln,
 		const GenomicRegion & region,
-		const BamTools::RefVector & refData,
+		const RefVector & refData,
 		bool keepInternalSoftClips) {
-	std::function<bool(const BamTools::BamAlignment &, bool)> keepAll = [](const BamTools::BamAlignment &, bool) { return true; };
-	return trimAlnSeqToRegion(bAln, region, refData, keepInternalSoftClips ? keepAll : std::function<bool(const BamTools::BamAlignment &, bool)>{});
+	std::function<bool(const BamAlignment &, bool)> keepAll = [](const BamAlignment &, bool) { return true; };
+	return trimAlnSeqToRegion(bAln, region, refData, keepInternalSoftClips ? keepAll : std::function<bool(const BamAlignment &, bool)>{});
 }
 
-seqInfo trimAlnSeqToRegion(const BamTools::BamAlignment & bAln,
+seqInfo trimAlnSeqToRegion(const BamAlignment & bAln,
 		const GenomicRegion & region,
-		const BamTools::RefVector & refData,
-		const std::function<bool(const BamTools::BamAlignment &, bool)> & keepClip) {
+		const RefVector & refData,
+		const std::function<bool(const BamAlignment &, bool)> & keepClip) {
 	seqInfo querySeq = bamAlnToSeqInfo(bAln, true);
 	GenomicRegion balnRegion(bAln, refData);
 	if (region.end_ <= balnRegion.start_ || region.start_ >= balnRegion.end_) {
@@ -307,7 +307,7 @@ Json::Value SoftClipFilterPars::toJson() const {
 SoftClipFilter::SoftClipFilter(const SoftClipFilterPars & pars,
 		uint32_t hardCutOff,
 		double percentageCutOff,
-		const BamTools::RefVector & refData) :
+		const RefVector & refData) :
 		pars_(pars), hardCutOff_(hardCutOff), percentageCutOff_(percentageCutOff), refData_(refData) {
 	const bool haveGenome = !pars_.genome2bit_.empty() && bfs::exists(pars_.genome2bit_);
 	if (SoftClipFilterPars::Mode::tandem == pars_.mode_ && !haveGenome) {
@@ -322,7 +322,7 @@ SoftClipFilter::SoftClipFilter(const SoftClipFilterPars & pars,
 	}
 }
 
-std::pair<uint32_t, uint32_t> SoftClipFilter::softClipLens(const BamTools::BamAlignment & bAln) {
+std::pair<uint32_t, uint32_t> SoftClipFilter::softClipLens(const BamAlignment & bAln) {
 	std::pair<uint32_t, uint32_t> ret{0, 0};
 	for (auto it = bAln.CigarData.begin(); it != bAln.CigarData.end() && ('S' == it->Type || 'H' == it->Type); ++it) {
 		if ('S' == it->Type) {
@@ -337,12 +337,12 @@ std::pair<uint32_t, uint32_t> SoftClipFilter::softClipLens(const BamTools::BamAl
 	return ret;
 }
 
-bool SoftClipFilter::passesHardCutOff(const BamTools::BamAlignment & bAln) const {
+bool SoftClipFilter::passesHardCutOff(const BamAlignment & bAln) const {
 	const auto amount = getSoftClipAmount(bAln);
 	return amount < hardCutOff_ && amount / static_cast<double>(bAln.QueryBases.size()) < percentageCutOff_;
 }
 
-bool SoftClipFilter::passesSA(const BamTools::BamAlignment & bAln, const GenomicRegion & region, bool inverseIsChimeric) const {
+bool SoftClipFilter::passesSA(const BamAlignment & bAln, const GenomicRegion & region, bool inverseIsChimeric) const {
 	std::string sa;
 	if (!bAln.GetTag("SA", sa) || sa.empty()) {
 		return true;
@@ -379,7 +379,7 @@ std::string SoftClipFilter::getRef(const std::string & chrom, uint32_t start, ui
 	return ret;
 }
 
-bool SoftClipFilter::clipIsTandemExtension(const BamTools::BamAlignment & bAln, bool leading) {
+bool SoftClipFilter::clipIsTandemExtension(const BamAlignment & bAln, bool leading) {
 	if (!tReader_ || !bAln.IsMapped()) {
 		return false;
 	}
@@ -406,7 +406,7 @@ bool SoftClipFilter::clipIsTandemExtension(const BamTools::BamAlignment & bAln, 
 	return SoftClipTandemExtension::classifyClip(rSeq.substr(0, c), rSeq.substr(c), reversed(getRef(chrom, refStart, refEnd)), tPars).pass_;
 }
 
-bool SoftClipFilter::passesTandem(const BamTools::BamAlignment & bAln) {
+bool SoftClipFilter::passesTandem(const BamAlignment & bAln) {
 	const auto clipLens = softClipLens(bAln);
 	const auto & tPars = pars_.tandem_;
 	bool checkedAny = false;
@@ -425,7 +425,7 @@ bool SoftClipFilter::passesTandem(const BamTools::BamAlignment & bAln) {
 	return checkedAny;
 }
 
-bool SoftClipFilter::keepClipWhenTrimming(const BamTools::BamAlignment & bAln, bool leading) {
+bool SoftClipFilter::keepClipWhenTrimming(const BamAlignment & bAln, bool leading) {
 	switch (pars_.trimClips_) {
 		case SoftClipFilterPars::TrimClips::drop:
 			return false;
@@ -437,7 +437,7 @@ bool SoftClipFilter::keepClipWhenTrimming(const BamTools::BamAlignment & bAln, b
 	return false;
 }
 
-bool SoftClipFilter::passes(const BamTools::BamAlignment & bAln, const GenomicRegion & region) {
+bool SoftClipFilter::passes(const BamAlignment & bAln, const GenomicRegion & region) {
 	if (passesHardCutOff(bAln)) {
 		return true;
 	}

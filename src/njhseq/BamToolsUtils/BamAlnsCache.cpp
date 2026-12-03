@@ -28,8 +28,8 @@
 
 namespace njhseq {
 
-void BamAlnsCache::add(const BamTools::BamAlignment & aln){
-	cache_[aln.Name] = std::make_shared<BamTools::BamAlignment>(aln);
+void BamAlnsCache::add(const BamAlignment & aln){
+	cache_[aln.Name] = std::make_shared<BamAlignment>(aln);
 }
 
 void BamAlnsCache::remove(const std::string & name){
@@ -42,7 +42,7 @@ VecStr BamAlnsCache::getNames() const{
 }
 
 
-std::shared_ptr<BamTools::BamAlignment> BamAlnsCache::get(
+std::shared_ptr<BamAlignment> BamAlnsCache::get(
 		const std::string & name) {
 	if (has(name)) {
 		return cache_[name];

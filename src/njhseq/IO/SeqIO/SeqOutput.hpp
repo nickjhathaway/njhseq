@@ -25,8 +25,7 @@
  *      Author: nick
  */
 
-#include <api/BamReader.h>
-#include <api/BamWriter.h>
+#include "njhseq/HtsUtils.h"
 #include "njhseq/IO/cachedReader.hpp"
 #include "njhseq/objects/seqObjects/readObject.hpp"
 #include "njhseq/objects/seqObjects/Paired/PairedRead.hpp"
@@ -165,8 +164,8 @@ private:
 	std::unique_ptr<OutputStream> primaryOut_;
 	std::unique_ptr<OutputStream> secondaryOut_;
 
-	std::unique_ptr<BamTools::BamWriter> bReader_;
-	std::unique_ptr<BamTools::BamAlignment> aln_;
+	std::unique_ptr<BamWriter> bReader_;
+	std::unique_ptr<BamAlignment> aln_;
 
 	friend class SeqIO;
 };

@@ -24,7 +24,7 @@
 // You should have received a copy of the GNU General Public License
 // along with njhseq.  If not, see <http://www.gnu.org/licenses/>.
 //
-#include <api/BamReader.h>
+#include "njhseq/HtsUtils.h"
 #include <TwoBit.h>
 
 #include "njhseq/objects/BioDataObject/BedRecordCore.hpp"
@@ -45,8 +45,8 @@ public:
 	GenomicRegion(const Bed3RecordCore & bed);
 	GenomicRegion(const GFFCore & gff);
 	GenomicRegion(const TandemRepeatFinderRecord & trfRecord);
-	GenomicRegion(const BamTools::BamAlignment & bAln,
-			const BamTools::RefVector & refData);
+	GenomicRegion(const BamAlignment & bAln,
+			const RefVector & refData);
 	std::string uid_;
 	VecStr alternateUids_;
 	std::string chrom_;
@@ -67,8 +67,8 @@ public:
 	bool sameRegion(const GFFCore & gff) const;
 	bool sameRegion(const Bed3RecordCore & otherRegion) const;
 
-	void checkRegion(const BamTools::BamReader & bReader,
-			const BamTools::RefVector & refs, const VecStr & twoBitRefs);
+	void checkRegion(const BamReader & bReader,
+			const RefVector & refs, const VecStr & twoBitRefs);
 
 	bool overlaps(const GenomicRegion & otherRegion,
 			const size_t overlapMin = 1) const;
@@ -103,12 +103,12 @@ public:
 	bool endsInThisRegion(const GenomicRegion & otherRegion) const;
 	bool fallsInThisRegion(const GenomicRegion & otherRegion) const;
 
-	bool startsInThisRegion(const BamTools::BamAlignment & bAln,
-			const BamTools::RefVector & refData) const;
-	bool endsInThisRegion(const BamTools::BamAlignment & bAln,
-			const BamTools::RefVector & refData) const;
-	bool fallsInThisRegion(const BamTools::BamAlignment & bAln,
-			const BamTools::RefVector & refData) const;
+	bool startsInThisRegion(const BamAlignment & bAln,
+			const RefVector & refData) const;
+	bool endsInThisRegion(const BamAlignment & bAln,
+			const RefVector & refData) const;
+	bool fallsInThisRegion(const BamAlignment & bAln,
+			const RefVector & refData) const;
 
 	bool startsInThisRegion(const std::string & chrom, uint32_t start) const;
 	bool endsInThisRegion(const std::string & chrom, uint32_t end) const;
@@ -139,10 +139,10 @@ public:
 	void setUidWtihCoords();
 	void setUidWtihCoordsStrand();
 
-	double getPercInRegion(const BamTools::BamAlignment & bAln,
-			const BamTools::RefVector & refData) const;
+	double getPercInRegion(const BamAlignment & bAln,
+			const RefVector & refData) const;
 
-	double getPercInRegion(const BamTools::BamAlignment & bAln,
+	double getPercInRegion(const BamAlignment & bAln,
 				const std::string & chrom) const;
 
 	seqInfo extractSeq(TwoBit::TwoBitFile & twobitReader) const;

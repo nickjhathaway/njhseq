@@ -31,7 +31,7 @@
 
 namespace njhseq {
 
-uint32_t BamExtractor::getAlnLen(const BamTools::BamAlignment bAln){
+uint32_t BamExtractor::getAlnLen(const BamAlignment bAln){
 	if(bAln.IsMapped()){
 		return bAln.GetEndPosition() - bAln.Position;
 	}
@@ -145,8 +145,8 @@ BamExtractor::BamExtractSeqsResults BamExtractor::extractReadsFromBamRegion(
 		const bfs::path & bamFnp, const GenomicRegion & region,
 		double percInRegion) {
 	BamExtractSeqsResults ret;
-	BamTools::BamReader bReader;
-	BamTools::BamAlignment bAln;
+	BamReader bReader;
+	BamAlignment bAln;
 	bReader.Open(bamFnp.string());
 	checkBamOpenThrow(bReader, bamFnp);
 	loadBamIndexThrow(bReader);
@@ -264,8 +264,8 @@ void BamExtractor::writeExtractReadsFromBamRegion(
 		double percInRegion,
 		const OutOptions & outOpts) {
 
-	BamTools::BamReader bReader;
-	BamTools::BamAlignment bAln;
+	BamReader bReader;
+	BamAlignment bAln;
 	bReader.Open(bamFnp.string());
 	checkBamOpenThrow(bReader, bamFnp);
 	loadBamIndexThrow(bReader);
@@ -378,8 +378,8 @@ BamExtractor::ExtractedFilesWithStichingOpts BamExtractor::writeExtractReadsFrom
 		const OutOptions & outOpts, const std::string & extraFlashCms) {
 	njh::sys::requireExternalProgramThrow("flash");
 
-	BamTools::BamReader bReader;
-	BamTools::BamAlignment bAln;
+	BamReader bReader;
+	BamAlignment bAln;
 	bReader.Open(bamFnp.string());
 	checkBamOpenThrow(bReader, bamFnp);
 	loadBamIndexThrow(bReader);
@@ -555,8 +555,8 @@ BamExtractor::ExtractedFilesWithStichingOpts BamExtractor::writeExtractReadsFrom
 //BamExtractor::BamExtractSeqsResults BamExtractor::extractReadsFromBam(
 //		const bfs::path & bamFnp) {
 //	BamExtractSeqsResults ret;
-//	BamTools::BamReader bReader;
-//	BamTools::BamAlignment bAln;
+//	BamReader bReader;
+//	BamAlignment bAln;
 //	bReader.Open(bamFnp.string());
 //	checkBamOpenThrow(bReader);
 //	loadBamIndexThrow(bReader);
@@ -656,8 +656,8 @@ void BamExtractor::writeExtractReadsFromBam(const bfs::path & bamFnp,
 																const OutOptions & outOpts,
 																const std::unordered_set<std::string> & names){
 
-	BamTools::BamReader bReader;
-	BamTools::BamAlignment bAln;
+	BamReader bReader;
+	BamAlignment bAln;
 	bReader.Open(bamFnp.string());
 	checkBamOpenThrow(bReader, bamFnp);
 	loadBamIndexThrow(bReader);
@@ -793,8 +793,8 @@ void BamExtractor::writeExtractReadsFromBam(const bfs::path & bamFnp,
 void BamExtractor::writeExtractReadsFromBam(const bfs::path & bamFnp,
 		const OutOptions & outOpts) {
 
-	BamTools::BamReader bReader;
-	BamTools::BamAlignment bAln;
+	BamReader bReader;
+	BamAlignment bAln;
 	bReader.Open(bamFnp.string());
 	checkBamOpenThrow(bReader, bamFnp);
 	loadBamIndexThrow(bReader);
@@ -929,8 +929,8 @@ BamExtractor::ExtractCounts BamExtractor::writeExtractReadsFromBamOnlyMapped(con
 																																							 const OutOptions & outOpts,
 																																							 const std::unordered_set<std::string> & names) {
 		BamExtractor::ExtractCounts ret;
-		BamTools::BamReader bReader;
-		BamTools::BamAlignment bAln;
+		BamReader bReader;
+		BamAlignment bAln;
 		bReader.Open(bamFnp.string());
 		checkBamOpenThrow(bReader, bamFnp);
 		loadBamIndexThrow(bReader);
@@ -1065,8 +1065,8 @@ BamExtractor::ExtractCounts BamExtractor::writeExtractReadsFromBamOnlyMapped(con
 	BamExtractor::ExtractCounts BamExtractor::writeExtractReadsFromBamOnlyMapped(const bfs::path & bamFnp,
 		const OutOptions & outOpts) {
 	BamExtractor::ExtractCounts ret;
-	BamTools::BamReader bReader;
-	BamTools::BamAlignment bAln;
+	BamReader bReader;
+	BamAlignment bAln;
 	bReader.Open(bamFnp.string());
 	checkBamOpenThrow(bReader, bamFnp);
 	loadBamIndexThrow(bReader);
@@ -1196,11 +1196,11 @@ BamExtractor::ExtractCounts BamExtractor::writeExtractReadsFromBamOnlyMapped(con
 }
 
 BamExtractor::BamExtractSeqsResultsAlns BamExtractor::extractReadsFromBamRegionAlns(
-	BamTools::BamReader & bReader,
+	BamReader & bReader,
 	const GenomicRegion & region,
 	double percInRegion) const {
 	BamExtractSeqsResultsAlns ret;
-	BamTools::BamAlignment bAln;
+	BamAlignment bAln;
 
 	BamAlnsCache alnCache;
 	auto refData = bReader.GetReferenceData();
@@ -1464,7 +1464,7 @@ BamExtractor::BamExtractSeqsResultsAlns BamExtractor::extractReadsFromBamRegionA
 		const bfs::path & bamFnp, const GenomicRegion & region,
 		double percInRegion) const {
 
-	BamTools::BamReader bReader;
+	BamReader bReader;
 
 	bReader.Open(bamFnp.string());
 	checkBamOpenThrow(bReader, bamFnp);
@@ -1476,8 +1476,8 @@ BamExtractor::BamExtractSeqsResultsAlns BamExtractor::extractReadsFromBamRegionA
 //BamExtractor::BamExtractSeqsResultsAlns BamExtractor::extractReadsFromBamAlns(
 //		const bfs::path & bamFnp) {
 //	BamExtractSeqsResultsAlns ret;
-//	BamTools::BamReader bReader;
-//	BamTools::BamAlignment bAln;
+//	BamReader bReader;
+//	BamAlignment bAln;
 //	bReader.Open(bamFnp.string());
 //	checkBamOpenThrow(bReader);
 //	loadBamIndexThrow(bReader);
@@ -1574,11 +1574,11 @@ BamExtractor::ExtractedFilesOpts BamExtractor::extractReadsFromBamWriteAsSingles
 	ret.inUnpaired_ = SeqIOOptions::genFastqIn(outUnpaired.getPriamryOutName());
 	ret.inUnpairedUnMapped_ = SeqIOOptions::genFastqIn(outUnpairedUnMapped.getPriamryOutName());
 
-	BamTools::BamReader bReader;
+	BamReader bReader;
 	bReader.Open(opts.firstName_.string());
 	checkBamOpenThrow(bReader, opts.firstName_.string());
 
-	BamTools::BamAlignment bAln;
+	BamAlignment bAln;
 
 
 	while (bReader.GetNextAlignment(bAln)) {
@@ -1673,16 +1673,16 @@ BamExtractor::ExtractedFilesOpts BamExtractor::extractReadsFromBamWriteAsSingles
 //
 //
 //
-//	BamTools::BamReader bReader;
+//	BamReader bReader;
 //	bReader.Open(opts.firstName_.string());
 //	checkBamOpenThrow(bReader, opts.firstName_.string());
 //	auto rData = bReader.GetReferenceData();
 //
-//	BamTools::BamWriter bWriter;
+//	BamWriter bWriter;
 //	bWriter.Open(njh::files::prependFileBasename(bfs::path(opts.out_.outFilename_).replace_extension(".bam"), "mapped_").string(), bReader.GetHeader(), rData);
 //
 //
-//	BamTools::BamAlignment bAln;
+//	BamAlignment bAln;
 //	BamAlnsCache alnCache;
 //
 //	OutOptions inverseBedOpts(njh::files::prependFileBasename(opts.out_.outFilename_, "inverse_"), ".bed");
@@ -1973,16 +1973,16 @@ BamExtractor::ExtractedFilesOpts BamExtractor::extractReadsFromBamWriteAsSingles
 //
 //
 //
-//	BamTools::BamReader bReader;
+//	BamReader bReader;
 //	bReader.Open(opts.firstName_.string());
 //	checkBamOpenThrow(bReader, opts.firstName_.string());
 //	auto rData = bReader.GetReferenceData();
 //
-//	BamTools::BamWriter bWriter;
+//	BamWriter bWriter;
 //	bWriter.Open(njh::files::prependFileBasename(bfs::path(opts.out_.outFilename_).replace_extension(".bam"), "mapped_").string(), bReader.GetHeader(), rData);
 //
 //
-//	BamTools::BamAlignment bAln;
+//	BamAlignment bAln;
 //	BamAlnsCache alnCache;
 //
 //	OutOptions inverseBedOpts(njh::files::prependFileBasename(opts.out_.outFilename_, "inverse_"), ".bed");
@@ -2239,16 +2239,16 @@ BamExtractor::ExtractedFilesOpts BamExtractor::extractReadsFromBamToSameOrientat
 
 
 
-	BamTools::BamReader bReader;
+	BamReader bReader;
 	bReader.Open(opts.firstName_.string());
 	checkBamOpenThrow(bReader, opts.firstName_.string());
 	auto rData = bReader.GetReferenceData();
 
-	BamTools::BamWriter bWriter;
+	BamWriter bWriter;
 	bWriter.Open(njh::files::prependFileBasename(bfs::path(opts.out_.outFilename_).replace_extension(".bam"), "mapped_").string(), bReader.GetHeader(), rData);
 
 
-	BamTools::BamAlignment bAln;
+	BamAlignment bAln;
 	BamAlnsCache alnCache;
 
 	OutOptions inverseBedOpts(njh::files::prependFileBasename(opts.out_.outFilename_, "inverse_"), ".bed");
@@ -2699,11 +2699,11 @@ BamExtractor::ExtractedFilesOpts BamExtractor::extractReadsFromBamWrite(
 
 
 
-	BamTools::BamReader bReader;
+	BamReader bReader;
 	bReader.Open(opts.firstName_.string());
 	checkBamOpenThrow(bReader, opts.firstName_.string());
 
-	BamTools::BamAlignment bAln;
+	BamAlignment bAln;
 	BamAlnsCache alnCache;
 
 	while (bReader.GetNextAlignment(bAln)) {
@@ -2911,7 +2911,7 @@ BamExtractor::ExtractedFilesOpts BamExtractor::writeUnMappedSeqsAndSmallAlnsWith
 	ret.inUnpairedUnMapped_ = SeqIOOptions::genFastqIn(outUnpairedUnMapped_.getPriamryOutName());
 
 
-	BamTools::BamReader bReader;
+	BamReader bReader;
 	bReader.Open(opts.firstName_.string());
 	checkBamOpenThrow(bReader, opts.firstName_.string());
 
@@ -2922,7 +2922,7 @@ BamExtractor::ExtractedFilesOpts BamExtractor::writeUnMappedSeqsAndSmallAlnsWith
 //		throw std::runtime_error{ss.str()};
 //	}
 
-	BamTools::BamAlignment bAln;
+	BamAlignment bAln;
 	BamAlnsCache alnCache;
 
 	bfs::path outBam(njh::appendAsNeededRet(opts.out_.outFilename_.string(), ".bam"));
@@ -2934,7 +2934,7 @@ BamExtractor::ExtractedFilesOpts BamExtractor::writeUnMappedSeqsAndSmallAlnsWith
 		throw std::runtime_error{ss.str()};
 	}
 
-	BamTools::BamWriter bWriter;
+	BamWriter bWriter;
 	bWriter.Open(outBam.string(), bReader.GetHeader(), bReader.GetReferenceData());
 	auto refData = bReader.GetReferenceData();
 
@@ -2957,7 +2957,6 @@ BamExtractor::ExtractedFilesOpts BamExtractor::writeUnMappedSeqsAndSmallAlnsWith
 						}
 					}
 					if(!foundInSkipRegion){
-						bAln.BuildCharData();
 						auto balnSeq = bamAlnToSeqInfo(bAln);
 						qualChecker.checkRead(balnSeq);
 						bool pass = balnSeq.on_ && len(balnSeq) > alnSizeFilt.minQuerySize_;
@@ -2981,7 +2980,6 @@ BamExtractor::ExtractedFilesOpts BamExtractor::writeUnMappedSeqsAndSmallAlnsWith
 					}
 				}
 			} else {
-				bAln.BuildCharData();
 				auto balnSeq = bamAlnToSeqInfo(bAln);
 				qualChecker.checkRead(balnSeq);
 				if (balnSeq.on_) {
@@ -2997,7 +2995,6 @@ BamExtractor::ExtractedFilesOpts BamExtractor::writeUnMappedSeqsAndSmallAlnsWith
 					(bAln.IsMapped()  && getAlnLen(bAln) <= alnSizeFilt.maxAlnSize_) ||
 					(!bAln.IsMapped() && bAln.IsMateMapped() ) ){
 				//if both mates are mapped and only one is less than the min aln size then you want find it here
-				bAln.BuildCharData();
 
 				if(bAln.IsMapped()){
 					bool balnInSkipRegion = false;
@@ -3107,7 +3104,6 @@ BamExtractor::ExtractedFilesOpts BamExtractor::writeUnMappedSeqsAndSmallAlnsWith
 				}
 			}else{
 				if(!bAln.IsMateMapped() && !bAln.IsFirstMate()){
-					bAln.BuildCharData();
 //
 //					std::cout << bAln.Name << std::endl;
 //					std::cout << "alnCache.has(bAln.Name): " << njh::colorBool(alnCache.has(bAln.Name)) << std::endl;
@@ -3128,7 +3124,7 @@ BamExtractor::ExtractedFilesOpts BamExtractor::writeUnMappedSeqsAndSmallAlnsWith
 //
 		if(alnSizeFilt.tryToFindOrphanMate_){
 			//find orphans' mates if possible;
-			BamTools::BamReader bReaderMateFinder;
+			BamReader bReaderMateFinder;
 			bReaderMateFinder.Open(opts.firstName_.string());
 			checkBamOpenThrow(bReaderMateFinder, opts.firstName_.string());
 			loadBamIndexThrow(bReaderMateFinder);
@@ -3184,9 +3180,7 @@ BamExtractor::ExtractedFilesOpts BamExtractor::writeUnMappedSeqsAndSmallAlnsWith
 						continue;
 					}
 					if (bAln.IsPaired()) {
-						bAln.BuildCharData();
 						if (alnCache.has(bAln.Name)) {
-							bAln.BuildCharData();
 
 							auto search = alnCache.get(bAln.Name);
 							bool balnInSkipRegion = false;
@@ -3337,7 +3331,7 @@ BamExtractor::ExtractedFilesOpts BamExtractor::writeUnMappedSeqs(const SeqIOOpti
 	ret.inUnpairedUnMapped_ = SeqIOOptions::genFastqIn(outUnpairedUnMapped_.getPriamryOutName());
 
 
-	BamTools::BamReader bReader;
+	BamReader bReader;
 	bReader.Open(opts.firstName_.string());
 	checkBamOpenThrow(bReader, opts.firstName_.string());
 
@@ -3348,7 +3342,7 @@ BamExtractor::ExtractedFilesOpts BamExtractor::writeUnMappedSeqs(const SeqIOOpti
 //		throw std::runtime_error{ss.str()};
 //	}
 
-	BamTools::BamAlignment bAln;
+	BamAlignment bAln;
 	BamAlnsCache alnCache;
 
 	bfs::path outBam(njh::appendAsNeededRet(opts.out_.outFilename_.string(), ".bam"));
@@ -3360,7 +3354,7 @@ BamExtractor::ExtractedFilesOpts BamExtractor::writeUnMappedSeqs(const SeqIOOpti
 		throw std::runtime_error{ss.str()};
 	}
 
-	BamTools::BamWriter bWriter;
+	BamWriter bWriter;
 	bWriter.Open(outBam.string(), bReader.GetHeader(), bReader.GetReferenceData());
 
 
@@ -3371,13 +3365,11 @@ BamExtractor::ExtractedFilesOpts BamExtractor::writeUnMappedSeqs(const SeqIOOpti
 			continue;
 		}
 		if(!bAln.IsPaired() && !bAln.IsMapped()){
-			bAln.BuildCharData();
 			++ret.unpairedUnMapped_;
 			singlesWriter.openWrite(bamAlnToSeqInfo(bAln));
 			bWriter.SaveAlignment(bAln);
 		}else{
 			if(!bAln.IsMapped() && !bAln.IsMateMapped()){
-				bAln.BuildCharData();
 				if (!alnCache.has(bAln.Name)) {
 					//pair hasn't been added to cache yet so add to cache
 					//this only works if mate and first mate have the same name
@@ -3412,9 +3404,9 @@ BamExtractor::ExtractedFilesOpts BamExtractor::writeUnMappedSeqs(const SeqIOOpti
 }
 
 std::shared_ptr<GenomicRegion> findFirstRegionOfMate(
-		const BamTools::BamAlignment & bAln,
+		const BamAlignment & bAln,
 		const std::vector<GenomicRegion> & regions,
-		const BamTools::RefVector & refData) {
+		const RefVector & refData) {
 	//only a theoritical end of the mate position, can't be determine by it's mate
 	GenomicRegion matePosition(bAln.Name, refData.at(bAln.MateRefID).RefName,
 			bAln.MatePosition, bAln.MatePosition + bAln.QueryBases.size(), bAln.IsMateReverseStrand());
@@ -3428,7 +3420,7 @@ std::shared_ptr<GenomicRegion> findFirstRegionOfMate(
 }
 
 std::shared_ptr<GenomicRegion> findFirstRegion(
-		const BamTools::BamAlignment & bAln, const BamTools::RefVector & refData,
+		const BamAlignment & bAln, const RefVector & refData,
 		const std::vector<GenomicRegion> & regions, double percInRegion) {
 	for (const auto otherRegionPos : iter::range(regions.size())) {
 		const auto & otherRegion = regions[otherRegionPos];
@@ -3462,8 +3454,8 @@ BamExtractor::ExtractedFilesOpts BamExtractor::extractReadsWtihCrossRegionMappin
 	if(overlapsFound){
 		throw std::runtime_error{overalMessage.str()};
 	}
-	BamTools::BamReader bReader;
-	BamTools::BamAlignment bAln;
+	BamReader bReader;
+	BamAlignment bAln;
 	bReader.Open(inOutOpts.firstName_.string());
 	checkBamOpenThrow(bReader, inOutOpts.firstName_.string());
 	loadBamIndexThrow(bReader);

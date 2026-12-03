@@ -2778,11 +2778,11 @@ TranslatorByAlignment::TranslatorByAlignmentResult TranslatorByAlignment::run(
 				alnRegionToGeneIds[gCount.second.region_.createUidFromCoords()].emplace_back(g.first);
 			}
 		}
-		BamTools::BamReader bReader;
+		BamReader bReader;
 		bReader.Open(uniqueSeqInOpts.out_.outName().string());
 		checkBamOpenThrow(bReader, uniqueSeqInOpts.out_.outName());
 		auto refData = bReader.GetReferenceData();
-		BamTools::BamAlignment bAln;
+		BamAlignment bAln;
 		auto chromLengths = tReader.getSeqLens();
 		std::unordered_map<std::string, MinMaxPos> minMaxPositionsPerChrom;
 

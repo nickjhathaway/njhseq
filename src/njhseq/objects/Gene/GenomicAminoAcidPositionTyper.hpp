@@ -62,12 +62,12 @@ public:
 	 * @return a std::map with key zero based position in protein and value is amino acid for that position
 	 */
 	std::map<uint32_t, char> typeAlignment(
-			const BamTools::BamAlignment & bAln,
+			const BamAlignment & bAln,
 			const GeneFromGffs & currentGene,
 			const GeneSeqInfo & currentGeneInfo,
 			TwoBit::TwoBitFile & tReader,
 			aligner & alignerObj,
-			const BamTools::RefVector & refData);
+			const RefVector & refData);
 };
 
 

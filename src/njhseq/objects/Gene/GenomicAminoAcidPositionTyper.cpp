@@ -80,12 +80,12 @@ std::set<std::string> GenomicAminoAcidPositionTyper::getGeneIds() const {
 }
 
 std::map<uint32_t, char> GenomicAminoAcidPositionTyper::typeAlignment(
-		const BamTools::BamAlignment & bAln,
+		const BamAlignment & bAln,
 		const GeneFromGffs & currentGene,
 		const GeneSeqInfo & currentGeneInfo,
 		TwoBit::TwoBitFile & tReader,
 		aligner & alignerObj,
-		const BamTools::RefVector & refData) {
+		const RefVector & refData) {
 
 	auto results = std::make_shared<AlignmentResults>(bAln, refData, true);
 	std::map<uint32_t, char> aminoTyping;

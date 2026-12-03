@@ -25,9 +25,7 @@
  *      Author: nick
  */
 
-#include <api/BamAlignment.h>
-#include <api/BamReader.h>
-#include <api/BamWriter.h>
+#include "njhseq/HtsUtils.h"
 
 
 #include "njhseq/common.h"
@@ -40,23 +38,23 @@ namespace njhseq {
 
 
 
-uint64_t getEndPosition(const BamTools::BamAlignment & bAln);
+uint64_t getEndPosition(const BamAlignment & bAln);
 
-uint32_t getSoftClipAmount(const BamTools::BamAlignment & bAln);
+uint32_t getSoftClipAmount(const BamAlignment & bAln);
 
-std::string genCigarStr(const BamTools::BamAlignment & baln);
+std::string genCigarStr(const BamAlignment & baln);
 
 
-std::vector<GenomicRegion> genGenRegionsFromRefData(const BamTools::RefVector & rData);
+std::vector<GenomicRegion> genGenRegionsFromRefData(const RefVector & rData);
 
-seqInfo bamAlnToSeqInfo(const BamTools::BamAlignment & aln, bool keepPlusStrandOrientation = false);
+seqInfo bamAlnToSeqInfo(const BamAlignment & aln, bool keepPlusStrandOrientation = false);
 
-void bamWriteFasta(const BamTools::BamAlignment & aln, std::ostream & out);
-void bamWriteFastq(const BamTools::BamAlignment & aln, std::ostream & out);
+void bamWriteFasta(const BamAlignment & aln, std::ostream & out);
+void bamWriteFastq(const BamAlignment & aln, std::ostream & out);
 
-alnInfoLocal bamAlnToAlnInfoLocal(const std::vector<BamTools::CigarOp> & cigarData);
+alnInfoLocal bamAlnToAlnInfoLocal(const std::vector<CigarOp> & cigarData);
 
-std::unordered_map<size_t,alnInfoLocal> bamAlnToAlnInfoLocal(const BamTools::BamAlignment & bAln);
+std::unordered_map<size_t,alnInfoLocal> bamAlnToAlnInfoLocal(const BamAlignment & bAln);
 
 
 namespace bamAlnFlagCheck {
@@ -82,7 +80,7 @@ inline bool IsMateReverseStrand(uint32_t flag) {
 inline bool IsPaired(uint32_t flag) {
 	return ((flag & 0x0001) != 0);
 }
-//neither secondary (0x100) nor supplementary (0x800), the same as BamTools::BamAlignment::IsPrimaryAlignment()
+//neither secondary (0x100) nor supplementary (0x800), the same as BamAlignment::IsPrimaryAlignment()
 inline bool IsPrimaryAlignment(uint32_t flag) {
 	return ((flag & (0x0100 | 0x0800)) == 0);
 }
@@ -99,21 +97,21 @@ inline bool IsSecondMate(uint32_t flag) {
 
 bool IsBamSorted(const std::string & filename, bool verbose = false);
 
-void checkBamOpenThrow(BamTools::BamReader & bReader, const bfs::path & bamFnp);
-void checkBamOpenThrow(BamTools::BamReader & bReader, const bfs::path & bamFnp, const std::string & funcName);
+void checkBamOpenThrow(BamReader & bReader, const bfs::path & bamFnp);
+void checkBamOpenThrow(BamReader & bReader, const bfs::path & bamFnp, const std::string & funcName);
 
-void loadBamIndexThrow(BamTools::BamReader & bReader);
-void loadBamIndexThrow(BamTools::BamReader & bReader, const std::string & funcName);
+void loadBamIndexThrow(BamReader & bReader);
+void loadBamIndexThrow(BamReader & bReader, const std::string & funcName);
 
-table refDataVecToTab(const std::vector<BamTools::RefData> & refInfos);
-std::vector<BamTools::RefData> tabToRefDataVec(const table & refDataTab);
+table refDataVecToTab(const std::vector<RefData> & refInfos);
+std::vector<RefData> tabToRefDataVec(const table & refDataTab);
 
-void logAlnInfo(std::ostream & out, BamTools::RefVector & refInfo,
-		const BamTools::BamAlignment & aln, std::string indent = "");
+void logAlnInfo(std::ostream & out, RefVector & refInfo,
+		const BamAlignment & aln, std::string indent = "");
 
 
 
-void setBamFileRegionThrow(BamTools::BamReader & bReader, const GenomicRegion & region);
+void setBamFileRegionThrow(BamReader & bReader, const GenomicRegion & region);
 
 void checkBamFilesForIndexesAndAbilityToOpen(const std::vector<bfs::path> & bamFnps);
 void checkBamFilesForIndexesAndAbilityToOpen(const std::vector<bfs::path> & bamFnps, uint32_t numThreads);
@@ -127,7 +125,7 @@ namespace njh {
 namespace json {
 namespace JsonConversion {
 template<>
-inline Json::Value toJson(const BamTools::CigarOp & cOps){
+inline Json::Value toJson(const njhseq::CigarOp & cOps){
 	Json::Value ret;
 	ret["class"] = njh::getTypeName(cOps);
 	ret["Length"] = njh::json::toJson(cOps.Length);
@@ -158,7 +156,7 @@ inline Json::Value toJson(const BamTools::CigarOp & cOps){
  */
 
 template<>
-inline Json::Value toJson(const BamTools::BamAlignment & bAln){
+inline Json::Value toJson(const njhseq::BamAlignment & bAln){
 	Json::Value ret;
 	ret["class"] = njh::getTypeName(bAln);
 	ret["AlignedBases"] = njh::json::toJson(bAln.AlignedBases);

@@ -10,7 +10,7 @@
 #include "GenomeUtils.hpp"
 namespace njhseq {
 
-std::vector<GenomicRegion> genChromosomeGenRegions(const BamTools::RefVector & refData){
+std::vector<GenomicRegion> genChromosomeGenRegions(const RefVector & refData){
 	std::vector<GenomicRegion> ret;
 	for(const auto & ref : refData){
 		ret.emplace_back(GenomicRegion(ref.RefName,ref.RefName, 0, ref.RefLength, false));

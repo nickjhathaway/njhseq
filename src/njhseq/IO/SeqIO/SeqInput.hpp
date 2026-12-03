@@ -25,7 +25,7 @@
  *      Author: nick
  */
 
-#include <api/BamReader.h>
+#include "njhseq/HtsUtils.h"
 
 #include <njhcpp/files/fileObjects.h>
 
@@ -242,8 +242,8 @@ private:
 	std::vector<unsigned long long> secIndex_;
 	bool indexLoad_ = false;
 
-	std::unique_ptr<BamTools::BamReader> bReader_;
-	std::unique_ptr<BamTools::BamAlignment> aln_;
+	std::unique_ptr<BamReader> bReader_;
+	std::unique_ptr<BamAlignment> aln_;
 
 
 	std::unique_ptr<InputStream> priReader_;
@@ -266,8 +266,8 @@ private:
 	bool readNextFastqStream(const VecStr & data, const uint32_t lCount, uint8_t offSet, seqInfo& read,
 			bool processed);
 
-	bool readNextBam(BamTools::BamReader & bReader, seqInfo& read,
-			BamTools::BamAlignment & aln, bool processed);
+	bool readNextBam(BamReader & bReader, seqInfo& read,
+			BamAlignment & aln, bool processed);
 
 	VecStr readSffTxtHeader(std::istream & inFile);
 	bool readNextSff(std::istream & inFile, sffObject & read);

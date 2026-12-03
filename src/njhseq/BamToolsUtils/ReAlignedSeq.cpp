@@ -20,8 +20,8 @@ namespace njhseq {
 
 
 
-ReAlignedSeq ReAlignedSeq::genRealignment(const BamTools::BamAlignment & bAln,
-		const BamTools::RefVector & refData,
+ReAlignedSeq ReAlignedSeq::genRealignment(const BamAlignment & bAln,
+		const RefVector & refData,
 		aligner & alignerObj,
 		const std::unordered_map<std::string, uint32_t> & chromLengths,
 		TwoBit::TwoBitFile & tReader,

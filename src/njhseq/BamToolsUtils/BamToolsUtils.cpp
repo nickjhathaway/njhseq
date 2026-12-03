@@ -24,7 +24,7 @@
  *      Author: nick
  */
 
-#include <api/BamReader.h>
+#include "njhseq/HtsUtils.h"
 #include "BamToolsUtils.hpp"
 
 namespace njhseq {
@@ -34,13 +34,13 @@ namespace njhseq {
 
 
 
-uint64_t getEndPosition(const BamTools::BamAlignment & bAln){
+uint64_t getEndPosition(const BamAlignment & bAln){
 	return static_cast<uint64_t>(bAln.GetEndPosition());
 }
 
 
 
-uint32_t getSoftClipAmount(const BamTools::BamAlignment & bAln){
+uint32_t getSoftClipAmount(const BamAlignment & bAln){
 	uint32_t ret = 0;
 	if(bAln.CigarData.size() > 0 && 'S' == bAln.CigarData.front().Type){
 		ret += bAln.CigarData.front().Length;
@@ -51,7 +51,7 @@ uint32_t getSoftClipAmount(const BamTools::BamAlignment & bAln){
 	return ret;
 }
 
-std::string genCigarStr(const BamTools::BamAlignment & baln){
+std::string genCigarStr(const BamAlignment & baln){
 	std::string ret;
 	for(const auto & cig : baln.CigarData){
 		ret += njh::pasteAsStr(cig.Type, cig.Length);
@@ -61,7 +61,7 @@ std::string genCigarStr(const BamTools::BamAlignment & baln){
 
 
 
-std::vector<GenomicRegion> genGenRegionsFromRefData(const BamTools::RefVector & rData){
+std::vector<GenomicRegion> genGenRegionsFromRefData(const RefVector & rData){
 	std::vector<GenomicRegion> ret;
 	for(const auto & r : rData){
 		ret.emplace_back(r.RefName, r.RefName, 0, r.RefLength, false);
@@ -69,7 +69,7 @@ std::vector<GenomicRegion> genGenRegionsFromRefData(const BamTools::RefVector & 
 	return ret;
 }
 
-std::unordered_map<size_t,alnInfoLocal> bamAlnToAlnInfoLocal(const BamTools::BamAlignment & bAln){
+std::unordered_map<size_t,alnInfoLocal> bamAlnToAlnInfoLocal(const BamAlignment & bAln){
 	std::unordered_map<size_t,alnInfoLocal> ret;
 	//check for N cigar data
 	bool hasN = false;
@@ -83,7 +83,7 @@ std::unordered_map<size_t,alnInfoLocal> bamAlnToAlnInfoLocal(const BamTools::Bam
 		size_t refOffSet = 0;
 		size_t seqOffSet = 0;
 		size_t currentPosition = bAln.Position;
-		std::vector<BamTools::CigarOp> currentOps;
+		std::vector<CigarOp> currentOps;
 		for(const auto & cData : bAln.CigarData){
 			switch (cData.Type) {
 				case 'M':
@@ -102,7 +102,7 @@ std::unordered_map<size_t,alnInfoLocal> bamAlnToAlnInfoLocal(const BamTools::Bam
 					ret[currentPosition] = bamAlnToAlnInfoLocal(currentOps);
 					refOffSet += cData.Length;
 					currentOps.clear();
-					currentOps.emplace_back(BamTools::CigarOp('S', seqOffSet));
+					currentOps.emplace_back(CigarOp('S', seqOffSet));
 					currentPosition = bAln.Position + refOffSet;
 					break;
 				case 'I':
@@ -137,7 +137,7 @@ std::unordered_map<size_t,alnInfoLocal> bamAlnToAlnInfoLocal(const BamTools::Bam
 	return ret;
 }
 
-alnInfoLocal bamAlnToAlnInfoLocal(const std::vector<BamTools::CigarOp> & cigarData){
+alnInfoLocal bamAlnToAlnInfoLocal(const std::vector<CigarOp> & cigarData){
 	alnInfoLocal ret;
 	ret.localASize_ = 0;
 	ret.localAStart_ = 0;
@@ -203,7 +203,7 @@ alnInfoLocal bamAlnToAlnInfoLocal(const std::vector<BamTools::CigarOp> & cigarDa
 }
 
 
-seqInfo bamAlnToSeqInfo(const BamTools::BamAlignment & aln, bool keepPlusStrandOrientation) {
+seqInfo bamAlnToSeqInfo(const BamAlignment & aln, bool keepPlusStrandOrientation) {
 	auto ret = seqInfo(aln.Name, aln.QueryBases, aln.Qualities, SangerQualOffset);
 	if (aln.IsReverseStrand() && !keepPlusStrandOrientation) {
 		ret.reverseComplementRead(false, true);
@@ -212,7 +212,7 @@ seqInfo bamAlnToSeqInfo(const BamTools::BamAlignment & aln, bool keepPlusStrandO
 }
 
 
-void bamWriteFasta(const BamTools::BamAlignment & aln,
+void bamWriteFasta(const BamAlignment & aln,
 		std::ostream & out){
 	if(aln.IsReverseStrand()){
 		auto tempInfo = bamAlnToSeqInfo(aln);
@@ -223,7 +223,7 @@ void bamWriteFasta(const BamTools::BamAlignment & aln,
 	}
 }
 
-void bamWriteFastq(const BamTools::BamAlignment & aln,
+void bamWriteFastq(const BamAlignment & aln,
 		std::ostream & out){
 	if(aln.IsReverseStrand()){
 		auto tempInfo = bamAlnToSeqInfo(aln);
@@ -238,10 +238,10 @@ void bamWriteFastq(const BamTools::BamAlignment & aln,
 
 
 bool IsBamSorted(const std::string & filename, bool verbose) {
-	BamTools::BamReader bReader;
+	BamReader bReader;
 	bReader.Open(filename);
-	BamTools::BamAlignment aln;
-	BamTools::BamAlignment previousAln;
+	BamAlignment aln;
+	BamAlignment previousAln;
 	std::vector<int32_t> alreadySeenRefIds;
 	bReader.GetNextAlignmentCore(previousAln);
 	uint32_t count = 1;
@@ -270,12 +270,12 @@ bool IsBamSorted(const std::string & filename, bool verbose) {
 }
 
 
-void checkBamOpenThrow(BamTools::BamReader & bReader,
+void checkBamOpenThrow(BamReader & bReader,
 		const bfs::path & bamFnp) {
 	checkBamOpenThrow(bReader, bamFnp, "");
 }
 
-void checkBamOpenThrow(BamTools::BamReader & bReader,
+void checkBamOpenThrow(BamReader & bReader,
 		const bfs::path & bamFnp, const std::string & funcName) {
 	if (!bReader.IsOpen()) {
 		std::stringstream ss;
@@ -288,11 +288,11 @@ void checkBamOpenThrow(BamTools::BamReader & bReader,
 	}
 }
 
-void loadBamIndexThrow(BamTools::BamReader & bReader){
+void loadBamIndexThrow(BamReader & bReader){
 	loadBamIndexThrow(bReader, "");
 }
 
-void loadBamIndexThrow(BamTools::BamReader & bReader, const std::string & funcName){
+void loadBamIndexThrow(BamReader & bReader, const std::string & funcName){
 	if(!bReader.LocateIndex()){
 		std::stringstream ss;
 		ss << "Error in " << funcName << ": can't find index for " << bReader.GetFilename() << "\n";
@@ -303,8 +303,8 @@ void loadBamIndexThrow(BamTools::BamReader & bReader, const std::string & funcNa
 }
 
 
-std::vector<BamTools::RefData> tabToRefDataVec(const table & refDataTab){
-	std::vector<BamTools::RefData> ret;
+std::vector<RefData> tabToRefDataVec(const table & refDataTab){
+	std::vector<RefData> ret;
 	VecStr neededCols{"refId", "refName", "refLength"};
 	VecStr missing;
 	for(const auto & col : neededCols){
@@ -336,7 +336,7 @@ std::vector<BamTools::RefData> tabToRefDataVec(const table & refDataTab){
 	return ret;
 }
 
-table refDataVecToTab(const std::vector<BamTools::RefData> & refInfos){
+table refDataVecToTab(const std::vector<RefData> & refInfos){
 	table ret(VecStr{"refId", "refName", "refLength"});
 	for(const auto pos : iter::range(refInfos.size())){
 		ret.addRow(pos, refInfos[pos].RefName, refInfos[pos].RefLength);
@@ -344,8 +344,8 @@ table refDataVecToTab(const std::vector<BamTools::RefData> & refInfos){
 	return ret;
 }
 
-void logAlnInfo(std::ostream & out, BamTools::RefVector & refInfo,
-		const BamTools::BamAlignment & aln, std::string indent ) {
+void logAlnInfo(std::ostream & out, RefVector & refInfo,
+		const BamAlignment & aln, std::string indent ) {
 
 	out << indent << "aln.Name:                       " << aln.Name << std::endl;
 	out << indent << "aln.MapQuality:                 " << aln.MapQuality<< std::endl;
@@ -363,7 +363,7 @@ void logAlnInfo(std::ostream & out, BamTools::RefVector & refInfo,
 
 }
 
-void setBamFileRegionThrow(BamTools::BamReader & bReader, const GenomicRegion & region){
+void setBamFileRegionThrow(BamReader & bReader, const GenomicRegion & region){
 	auto refData = bReader.GetReferenceData();
 	std::unordered_map<std::string, uint32_t> refNameToId;
 	for (auto pos : iter::range(refData.size())) {
@@ -405,7 +405,7 @@ void checkBamFilesForIndexesAndAbilityToOpen(const std::vector<bfs::path> & bamF
 				current_ss << "Error " << bamFnp  << " doesn't exist"<< "\n";
 				currentFail = true;
 			}else{
-				BamTools::BamReader bReader;
+				BamReader bReader;
 				bReader.Open(bamFnp.string());
 				if (!bReader.IsOpen()) {
 					current_ss << "Error in opening " << bamFnp << "\n";
@@ -442,7 +442,7 @@ void checkBamFilesForIndexesAndAbilityToOpen(const std::vector<bfs::path> & bamF
 			ss << "Error " << bamFnp  << " doesn't exist"<< "\n";
 			fail = true;
 		}else{
-			BamTools::BamReader bReader;
+			BamReader bReader;
 			bReader.Open(bamFnp.string());
 			if (!bReader.IsOpen()) {
 				ss << "Error in opening " << bamFnp << "\n";

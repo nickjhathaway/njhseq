@@ -24,7 +24,7 @@
 #include <mutex>
 #include <boost/filesystem.hpp>
 
-#include <api/BamReader.h> // bamtools
+#include "njhseq/HtsUtils.h"
 #include <njhcpp.h>
 #include "njhseq/utils.h"
 #include "njhseq/concurrency/ConcurrentQueue.hpp"
@@ -36,15 +36,15 @@ namespace njhseq {
 namespace concurrent {
 
 
-typedef std::shared_ptr<BamTools::BamReader> PooledReader;
+typedef std::shared_ptr<BamReader> PooledReader;
 
-// Pool of BamTools::BamReaders
+// Pool of BamReaders
 class BamReaderPool {
 private:
 	bfs::path file_;	// BAM file to operate on
 	const uint32_t size_; // pool size
 	bool open_; // pool status (open/closed)
-	std::vector<BamTools::BamReader> readers_; // vector of BamReaders
+	std::vector<BamReader> readers_; // vector of BamReaders
 	concurrent::ConcurrentQueue<PooledReader> queue_; // "ready-queue"
 	std::mutex poolmtx_;
 	bool closing_; // state indicator for closing down
@@ -53,7 +53,7 @@ private:
 	void closeBamFile_nolock();
 
 	// push reader onto the ready-queue
-	void pushReader(BamTools::BamReader& reader);
+	void pushReader(BamReader& reader);
 
 public:
 	BamReaderPool(const bfs::path& file, const size_t size);

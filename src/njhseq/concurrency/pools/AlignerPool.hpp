@@ -40,7 +40,7 @@ namespace concurrent {
 
 typedef std::shared_ptr<aligner> PooledAligner;
 
-// Pool of BamTools::BamReaders
+// Pool of BamReaders
 class AlignerPool {
 private:
 	//aligner specifics

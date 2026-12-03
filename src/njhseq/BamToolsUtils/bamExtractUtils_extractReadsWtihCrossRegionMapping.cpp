@@ -18,7 +18,7 @@ namespace njhseq {
 
 
 
-void BamExtractor::buildStrandBiasKmerCorrectionPasses(BamTools::BamReader & bReader,
+void BamExtractor::buildStrandBiasKmerCorrectionPasses(BamReader & bReader,
 		const std::vector<GenomicRegion> & regions,
 		const extractReadsWtihCrossRegionMappingPars & extractPars,
 		StrandBiasKmerCorrector & corrector) {
@@ -35,7 +35,7 @@ void BamExtractor::buildStrandBiasKmerCorrectionPasses(BamTools::BamReader & bRe
 	//BAM is read once no matter how many passes run, and the per-base qualities needed for the
 	//quality-informed relaxation are available without a second pass over the file.
 	std::vector<StrandBiasKmerCorrector::BufferedRead> buffer;
-	BamTools::BamAlignment bAln;
+	BamAlignment bAln;
 	for (const auto & region : regions) {
 		GenomicRegion tallyRegion = region;
 		if (sbPars.padRegionByK_) {
@@ -115,7 +115,7 @@ void BamExtractor::buildStrandBiasKmerCorrectionPasses(BamTools::BamReader & bRe
 }
 
 BamExtractor::ExtractedFilesOpts BamExtractor::extractReadsWtihCrossRegionMapping(
-		BamTools::BamReader & bReader,
+		BamReader & bReader,
 		const OutOptions & outOpts,
 		const std::vector<GenomicRegion> & regions,
 		const extractReadsWtihCrossRegionMappingPars & extractPars){
@@ -153,7 +153,7 @@ BamExtractor::ExtractedFilesOpts BamExtractor::extractReadsWtihCrossRegionMappin
 			return rGenWriteAllOnly()  <= extractPars.percentSubSample_;
 		};
 	};
-	BamTools::BamAlignment bAln;
+	BamAlignment bAln;
 
 	//std::cout << "percInRegion: " << percInRegion << std::endl;
 	//check to see if regions overlap
@@ -184,15 +184,15 @@ BamExtractor::ExtractedFilesOpts BamExtractor::extractReadsWtihCrossRegionMappin
 	}
 	//decides which alignments pass soft clip filtering, by default only those under the hard and percentage cut offs
 	SoftClipFilter softClipFilter(extractPars.softClipFilter_, extractPars.softClipHardCutOff_, extractPars.softClipPercentageCutOff_, refData);
-	std::function<bool(const BamTools::BamAlignment &, bool)> keepClipWhenTrimming;
+	std::function<bool(const BamAlignment &, bool)> keepClipWhenTrimming;
 	if (SoftClipFilterPars::TrimClips::drop != extractPars.softClipFilter_.trimClips_) {
-		keepClipWhenTrimming = [&softClipFilter](const BamTools::BamAlignment & aln, bool leading) {
+		keepClipWhenTrimming = [&softClipFilter](const BamAlignment & aln, bool leading) {
 			return softClipFilter.keepClipWhenTrimming(aln, leading);
 		};
 	}
 
 	bfs::path outBam(njh::appendAsNeededRet(outOpts.outFilename_.string(), ".bam"));
-	BamTools::BamWriter bWriter;
+	BamWriter bWriter;
 	if(extractPars.writeAll_){
 		OutOptions outBamOpts(outBam);
 		outBamOpts.transferOverwriteOpts(outOpts);
@@ -280,7 +280,7 @@ BamExtractor::ExtractedFilesOpts BamExtractor::extractReadsWtihCrossRegionMappin
 	SeqOutput debugSinglesWriter(debugSinglsOpts);
 
 
-	auto writeMateFilteredOff = [&ret,&extractPars,&writer,&bWriter,&refData,&keepClipWhenTrimming](const BamTools::BamAlignment & bAln, const GenomicRegion & region){
+	auto writeMateFilteredOff = [&ret,&extractPars,&writer,&bWriter,&refData,&keepClipWhenTrimming](const BamAlignment & bAln, const GenomicRegion & region){
 		//unpaired read
 		++ret.mateFilteredOff_;
 		if (extractPars.originalOrientation_) {
@@ -323,7 +323,7 @@ BamExtractor::ExtractedFilesOpts BamExtractor::extractReadsWtihCrossRegionMappin
 			bWriter.SaveAlignment(bAln);
 		}
 	};
-	auto writeMateFilteredOffSoftClip = [&ret,&extractPars,&writer,&bWriter,&refData,&keepClipWhenTrimming](const BamTools::BamAlignment & bAln, const GenomicRegion & region){
+	auto writeMateFilteredOffSoftClip = [&ret,&extractPars,&writer,&bWriter,&refData,&keepClipWhenTrimming](const BamAlignment & bAln, const GenomicRegion & region){
 		//unpaired read
 		++ret.pairedReadsMateFailedSoftClip_;
 		if (extractPars.originalOrientation_) {
@@ -348,8 +348,8 @@ BamExtractor::ExtractedFilesOpts BamExtractor::extractReadsWtihCrossRegionMappin
 
 
 
-//	auto writeInversePair = [&ret,&extractPars,&inversePairWriter,&bWriter](const BamTools::BamAlignment & bAln, const seqInfo & bAlnSeq,
-//			const BamTools::BamAlignment & searchAln, const seqInfo & searchSeq){
+//	auto writeInversePair = [&ret,&extractPars,&inversePairWriter,&bWriter](const BamAlignment & bAln, const seqInfo & bAlnSeq,
+//			const BamAlignment & searchAln, const seqInfo & searchSeq){
 //		++ret.inverse_;
 //		if(extractPars.originalOrientation_){
 //			if (bAln.IsFirstMate()) {
@@ -372,8 +372,8 @@ BamExtractor::ExtractedFilesOpts BamExtractor::extractReadsWtihCrossRegionMappin
 //		bWriter.SaveAlignment(searchAln);
 //	};
 
-	auto writeInverseFilteredPair = [&ret,&filteredPairWriter,&bWriter,&singleFilteredWriter,&extractPars](const BamTools::BamAlignment & bAln,
-			const BamTools::BamAlignment & searchAln){
+	auto writeInverseFilteredPair = [&ret,&filteredPairWriter,&bWriter,&singleFilteredWriter,&extractPars](const BamAlignment & bAln,
+			const BamAlignment & searchAln){
 		++ret.inverse_;
 		auto bAlnSeq = bamAlnToSeqInfo(bAln);
 		auto searchSeq = bamAlnToSeqInfo(searchAln);
@@ -412,8 +412,8 @@ BamExtractor::ExtractedFilesOpts BamExtractor::extractReadsWtihCrossRegionMappin
 		}
 	};
 //
-	auto writeBothPairsFiltered = [&ret,&extractPars,&filteredPairWriter,&bWriter,&singleFilteredWriter](const BamTools::BamAlignment & bAln,
-			const BamTools::BamAlignment & searchAln){
+	auto writeBothPairsFiltered = [&ret,&extractPars,&filteredPairWriter,&bWriter,&singleFilteredWriter](const BamAlignment & bAln,
+			const BamAlignment & searchAln){
 		++ret.bothMatesFilteredOff_;
 		auto bAlnSeq = bamAlnToSeqInfo(bAln);
 		auto searchSeq = bamAlnToSeqInfo(searchAln);
@@ -451,8 +451,8 @@ BamExtractor::ExtractedFilesOpts BamExtractor::extractReadsWtihCrossRegionMappin
 		}
 	};
 
-	auto writeBothPairsFilteredSoftClip = [&ret,&extractPars,&filteredPairSoftClipWriter,&bWriter,&singleFilteredSoftClipWriter](const BamTools::BamAlignment & bAln,
-			const BamTools::BamAlignment & searchAln){
+	auto writeBothPairsFilteredSoftClip = [&ret,&extractPars,&filteredPairSoftClipWriter,&bWriter,&singleFilteredSoftClipWriter](const BamAlignment & bAln,
+			const BamAlignment & searchAln){
 		++ret.pairedReadsBothFailedSoftClip_;
 		auto bAlnSeq = bamAlnToSeqInfo(bAln);
 		auto searchSeq = bamAlnToSeqInfo(searchAln);
@@ -490,7 +490,7 @@ BamExtractor::ExtractedFilesOpts BamExtractor::extractReadsWtihCrossRegionMappin
 		}
 	};
 
-	auto writeSingleFiltered = [&ret,&extractPars,&singleFilteredWriter,&bWriter](const BamTools::BamAlignment & bAln){
+	auto writeSingleFiltered = [&ret,&extractPars,&singleFilteredWriter,&bWriter](const BamAlignment & bAln){
 		++ret.singlesFilteredOff_;
 		auto bAlnSeq = bamAlnToSeqInfo(bAln);
 
@@ -509,7 +509,7 @@ BamExtractor::ExtractedFilesOpts BamExtractor::extractReadsWtihCrossRegionMappin
 		}
 	};
 
-	auto writeSingleFilteredSoftClip = [&ret,&extractPars,&singleFilteredSoftClipWriter,&bWriter](const BamTools::BamAlignment & bAln){
+	auto writeSingleFilteredSoftClip = [&ret,&extractPars,&singleFilteredSoftClipWriter,&bWriter](const BamAlignment & bAln){
 		++ret.unpairedFailedSoftClip_;
 		auto bAlnSeq = bamAlnToSeqInfo(bAln);
 
@@ -531,8 +531,8 @@ BamExtractor::ExtractedFilesOpts BamExtractor::extractReadsWtihCrossRegionMappin
 		}
 	};
 
-	auto writeDiscordantPair = [&ret,&extractPars,&pairWriter,&bWriter](const BamTools::BamAlignment & bAln, const seqInfo & bAlnSeq,
-			const BamTools::BamAlignment & searchAln, const seqInfo & searchSeq){
+	auto writeDiscordantPair = [&ret,&extractPars,&pairWriter,&bWriter](const BamAlignment & bAln, const seqInfo & bAlnSeq,
+			const BamAlignment & searchAln, const seqInfo & searchSeq){
 		++ret.discordant_;
 		if(extractPars.originalOrientation_){
 			if (bAln.IsFirstMate()) {
@@ -553,8 +553,8 @@ BamExtractor::ExtractedFilesOpts BamExtractor::extractReadsWtihCrossRegionMappin
 		}
 	};
 
-	auto writeRegPair = [&ret,&extractPars,&pairWriter,&bWriter](const BamTools::BamAlignment & bAln, const seqInfo & bAlnSeq,
-			const BamTools::BamAlignment & searchAln, const seqInfo & searchSeq){
+	auto writeRegPair = [&ret,&extractPars,&pairWriter,&bWriter](const BamAlignment & bAln, const seqInfo & bAlnSeq,
+			const BamAlignment & searchAln, const seqInfo & searchSeq){
 		++ret.pairedReads_;
 		if(extractPars.originalOrientation_){
 			if (bAln.IsFirstMate()) {
@@ -574,8 +574,8 @@ BamExtractor::ExtractedFilesOpts BamExtractor::extractReadsWtihCrossRegionMappin
 			bWriter.SaveAlignment(searchAln);
 		}
 	};
-	auto writeMateUnmappedPair = [&ret,&extractPars,&mateUnmappedPairWriter,&bWriter](const BamTools::BamAlignment & bAln, const seqInfo & bAlnSeq,
-			const BamTools::BamAlignment & searchAln, const seqInfo & searchSeq){
+	auto writeMateUnmappedPair = [&ret,&extractPars,&mateUnmappedPairWriter,&bWriter](const BamAlignment & bAln, const seqInfo & bAlnSeq,
+			const BamAlignment & searchAln, const seqInfo & searchSeq){
 		++ret.pairedReadsMateUnmapped_;
 		if(extractPars.originalOrientation_){
 			if (bAln.IsFirstMate()) {
@@ -596,7 +596,7 @@ BamExtractor::ExtractedFilesOpts BamExtractor::extractReadsWtihCrossRegionMappin
 		}
 	};
 
-	auto writeThrowAwayUnmappedMate = [&ret,&extractPars,&writer,&bWriter](const BamTools::BamAlignment & bAln, const seqInfo & bAlnSeq){
+	auto writeThrowAwayUnmappedMate = [&ret,&extractPars,&writer,&bWriter](const BamAlignment & bAln, const seqInfo & bAlnSeq){
 		++ret.pairedReadsMateUnmapped_;
 		if(extractPars.originalOrientation_){
 			writer.openWrite(bamAlnToSeqInfo(bAln));
@@ -608,7 +608,7 @@ BamExtractor::ExtractedFilesOpts BamExtractor::extractReadsWtihCrossRegionMappin
 		}
 	};
 
-	auto writeTheThrownAwayUnmappedMate = [&extractPars,&thrownAwayUnammpedMateWriter,&bWriter](const BamTools::BamAlignment & bAln, const seqInfo & bAlnSeq){
+	auto writeTheThrownAwayUnmappedMate = [&extractPars,&thrownAwayUnammpedMateWriter,&bWriter](const BamAlignment & bAln, const seqInfo & bAlnSeq){
 		bool pass = true;
 		if(extractPars.filterOffLowEntropyOrphansRecruits_){
 			kmerInfo kInfo(bAlnSeq.seq_, extractPars.entropyKlen_, false);
@@ -628,7 +628,7 @@ BamExtractor::ExtractedFilesOpts BamExtractor::extractReadsWtihCrossRegionMappin
 		}
 	};
 
-	auto writeTheThrownAwayMate = [&extractPars,&thrownAwayUnammpedMateWriter,&bWriter](const BamTools::BamAlignment & bAln, const seqInfo & bAlnSeq){
+	auto writeTheThrownAwayMate = [&extractPars,&thrownAwayUnammpedMateWriter,&bWriter](const BamAlignment & bAln, const seqInfo & bAlnSeq){
 		bool pass = true;
 		if(extractPars.filterOffLowEntropyOrphansRecruits_){
 			kmerInfo kInfo(bAlnSeq.seq_, extractPars.entropyKlen_, false);
@@ -648,7 +648,7 @@ BamExtractor::ExtractedFilesOpts BamExtractor::extractReadsWtihCrossRegionMappin
 		}
 	};
 
-	auto writeTheMateFailedSoftClip= [&extractPars,&singleFilteredSoftClipWriter,&bWriter](const BamTools::BamAlignment & bAln, const seqInfo & bAlnSeq){
+	auto writeTheMateFailedSoftClip= [&extractPars,&singleFilteredSoftClipWriter,&bWriter](const BamAlignment & bAln, const seqInfo & bAlnSeq){
 		bool pass = true;
 		if(extractPars.filterOffLowEntropyOrphansRecruits_){
 			kmerInfo kInfo(bAlnSeq.seq_, extractPars.entropyKlen_, false);
@@ -668,7 +668,7 @@ BamExtractor::ExtractedFilesOpts BamExtractor::extractReadsWtihCrossRegionMappin
 		}
 	};
 
-	auto writeUnmappedMateFilteredPair= [&ret,&extractPars,&writer,&bWriter](const BamTools::BamAlignment & bAln, const seqInfo & bAlnSeq){
+	auto writeUnmappedMateFilteredPair= [&ret,&extractPars,&writer,&bWriter](const BamAlignment & bAln, const seqInfo & bAlnSeq){
 		++ret.mateFilteredOffUnmapped_;
 		if(extractPars.originalOrientation_){
 			writer.openWrite(bamAlnToSeqInfo(bAln));
@@ -681,7 +681,7 @@ BamExtractor::ExtractedFilesOpts BamExtractor::extractReadsWtihCrossRegionMappin
 	};
 
 
-	auto writeUnmappedMateFilteredSoftClipPair= [&ret,&extractPars,&singleFilteredSoftClipWriter,&bWriter](const BamTools::BamAlignment & bAln, const seqInfo & bAlnSeq){
+	auto writeUnmappedMateFilteredSoftClipPair= [&ret,&extractPars,&singleFilteredSoftClipWriter,&bWriter](const BamAlignment & bAln, const seqInfo & bAlnSeq){
 		++ret.pairedReadsMateUnmappedFailedSoftClip_;
 		if (extractPars.writeAll_) {
 			if (extractPars.originalOrientation_) {
@@ -698,7 +698,7 @@ BamExtractor::ExtractedFilesOpts BamExtractor::extractReadsWtihCrossRegionMappin
 	buildStrandBiasKmerCorrectionPasses(bReader, regions, extractPars, sbCorrector);
 	const bool doSbCorrection = sbCorrector.hasCorrections();
 	ret.strandBiasKmerCorrectionPasses_ = sbCorrector.numPasses();
-	auto sbCorrect = [&doSbCorrection,&sbCorrector,&ret](BamTools::BamAlignment & aln){
+	auto sbCorrect = [&doSbCorrection,&sbCorrector,&ret](BamAlignment & aln){
 		if(doSbCorrection){
 			auto edited = sbCorrector.correct(aln);
 			if(edited > 0){
@@ -1172,7 +1172,7 @@ BamExtractor::ExtractedFilesOpts BamExtractor::extractReadsWtihCrossRegionMappin
 		if (extractPars.tryToFindOrphansMate_) {
 			// std::cout << __FILE__ << " " << __LINE__ << std::endl;
 			//find orphans' mates if possible;
-//			BamTools::BamReader bReaderMateFinder;
+//			BamReader bReaderMateFinder;
 //			bReaderMateFinder.Open(inOutOpts.firstName_.string());
 //			checkBamOpenThrow(bReaderMateFinder, inOutOpts.firstName_.string());
 //			loadBamIndexThrow(bReaderMateFinder);
@@ -1239,7 +1239,7 @@ BamExtractor::ExtractedFilesOpts BamExtractor::extractReadsWtihCrossRegionMappin
 			}
 		} else {
 			for(const auto & region : regions){
-//				BamTools::BamReader bReaderMateFinder;
+//				BamReader bReaderMateFinder;
 //				bReaderMateFinder.Open(inOutOpts.firstName_.string());
 //				checkBamOpenThrow(bReaderMateFinder, inOutOpts.firstName_.string());
 //				loadBamIndexThrow(bReaderMateFinder);
@@ -1468,7 +1468,7 @@ BamExtractor::ExtractedFilesOpts BamExtractor::extractReadsWtihCrossRegionMappin
 		const SeqIOOptions & inOutOpts,
 		const std::vector<GenomicRegion> & regions,
 		const extractReadsWtihCrossRegionMappingPars & extractPars) {
-	BamTools::BamReader bReader;
+	BamReader bReader;
 	bReader.Open(inOutOpts.firstName_.string());
 	checkBamOpenThrow(bReader, inOutOpts.firstName_.string());
 	loadBamIndexThrow(bReader);

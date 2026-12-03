@@ -54,7 +54,7 @@ void BamReaderPool::openBamFile(const bfs::path& file) {
 	closeBamFile_nolock();
 	if (!open_) {
 		// try to open all readers
-		for (BamTools::BamReader& reader : readers_) {
+		for (BamReader& reader : readers_) {
 			if (!reader.Open(file.c_str())) {
 				throw BamReaderPoolException(
 						"Unable to open BAM file " + file.string() + ":\n\t"
@@ -62,7 +62,7 @@ void BamReaderPool::openBamFile(const bfs::path& file) {
 			}
 		}
 		// try to open index
-		for (BamTools::BamReader& reader : readers_) {
+		for (BamReader& reader : readers_) {
 			if (!reader.LocateIndex()) {
 				throw BamReaderPoolException(
 						"Unable to open BAM index file " + file.string() + ":\n\t"
@@ -70,7 +70,7 @@ void BamReaderPool::openBamFile(const bfs::path& file) {
 			}
 		}
 		// all are open, now push them onto the queue
-		for (BamTools::BamReader& reader : readers_) {
+		for (BamReader& reader : readers_) {
 			pushReader(reader);
 		}
 		file_ = file;
@@ -98,12 +98,12 @@ void BamReaderPool::closeBamFile_nolock() {
 	closing_ = false;
 }
 
-void BamReaderPool::pushReader(BamTools::BamReader& reader) {
+void BamReaderPool::pushReader(BamReader& reader) {
 	if (!closing_) {
 		BamReaderPool* p = this;
 		queue_.push(
-				std::shared_ptr<BamTools::BamReader>(&reader,
-						[p](BamTools::BamReader* reader)
+				std::shared_ptr<BamReader>(&reader,
+						[p](BamReader* reader)
 						{
 							p->pushReader(*reader);
 						}));

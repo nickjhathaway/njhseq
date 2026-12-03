@@ -13,7 +13,7 @@
 namespace njhseq {
 
 /**
- * @brief A BamTools::BamReader that several threads can share, each taking batches of alignments in file order under a lock
+ * @brief A BamReader that several threads can share, each taking batches of alignments in file order under a lock
  */
 class LockedBamReader {
 public:
@@ -29,10 +29,10 @@ public:
 	 * @param batchSize the most alignments to read
 	 * @return false once the file has no more alignments
 	 */
-	bool readNextAlnBatch(std::vector<BamTools::BamAlignment> & alns, uint32_t batchSize);
+	bool readNextAlnBatch(std::vector<BamAlignment> & alns, uint32_t batchSize);
 
 private:
-	BamTools::BamReader bReader_;
+	BamReader bReader_;
 	std::mutex mut_;
 };
 

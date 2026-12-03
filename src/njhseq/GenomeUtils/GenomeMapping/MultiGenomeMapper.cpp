@@ -516,11 +516,11 @@ std::unordered_map<std::string, std::vector<GenomicRegion>> MultiGenomeMapper::g
 	std::unordered_map<std::string, std::vector<GenomicRegion>> ret;
 	for (const auto & bamFnp : bamFnps) {
 		if (njh::in(bamFnp.first, genomes_)) {
-			BamTools::BamReader bReader;
+			BamReader bReader;
 			bReader.Open(bamFnp.second.string());
 			checkBamOpenThrow(bReader, bamFnp.second.string());
-			BamTools::BamAlignment bAln;
-			std::vector<BamTools::BamAlignment> bAlns;
+			BamAlignment bAln;
+			std::vector<BamAlignment> bAlns;
 			auto refIds = bReader.GetReferenceData();
 			while (bReader.GetNextAlignment(bAln)) {
 				if (bAln.IsMapped()) {
@@ -903,10 +903,10 @@ std::unordered_map<std::string, MultiGenomeMapper::determineRegionsLastzRes> Mul
 	std::unordered_map<std::string, std::vector<GenomicRegion>> allRegions;
 	for (const auto & bamFnp : bamFnps) {
 		if (njh::in(bamFnp.first, genomes_)) {
-			BamTools::BamReader bReader;
+			BamReader bReader;
 			bReader.Open(bamFnp.second.string());
 			checkBamOpenThrow(bReader, bamFnp.second.string());
-			BamTools::BamAlignment bAln;
+			BamAlignment bAln;
 			auto refIds = bReader.GetReferenceData();
 			while (bReader.GetNextAlignment(bAln)) {
 				if (bAln.IsMapped()) {

@@ -15,10 +15,10 @@ LockedBamReader::LockedBamReader(const bfs::path & bamFnp) {
 	checkBamOpenThrow(bReader_, bamFnp);
 }
 
-bool LockedBamReader::readNextAlnBatch(std::vector<BamTools::BamAlignment> & alns, uint32_t batchSize) {
+bool LockedBamReader::readNextAlnBatch(std::vector<BamAlignment> & alns, uint32_t batchSize) {
 	std::lock_guard<std::mutex> lock(mut_);
 	alns.clear();
-	BamTools::BamAlignment bAln;
+	BamAlignment bAln;
 	while (alns.size() < batchSize && bReader_.GetNextAlignment(bAln)) {
 		alns.emplace_back(bAln);
 	}

@@ -153,8 +153,8 @@ GenomicRegion::GenomicRegion(const GFFCore & gff) :
 	alternateUids_.emplace_back(uid_);
 }
 
-GenomicRegion::GenomicRegion(const BamTools::BamAlignment & bAln,
-		const BamTools::RefVector & refData):
+GenomicRegion::GenomicRegion(const BamAlignment & bAln,
+		const RefVector & refData):
 				uid_(bAln.Name),
 				alternateUids_(VecStr{ bAln.Name }),
 				chrom_(-1 == bAln.RefID ? std::string("*") : refData.at(bAln.RefID).RefName),
@@ -165,8 +165,8 @@ GenomicRegion::GenomicRegion(const BamTools::BamAlignment & bAln,
 }
 
 
-void GenomicRegion::checkRegion(const BamTools::BamReader & bReader,
-		const BamTools::RefVector & refs, const VecStr & twoBitRefs){
+void GenomicRegion::checkRegion(const BamReader & bReader,
+		const RefVector & refs, const VecStr & twoBitRefs){
 	if (!njh::in(chrom_, twoBitRefs)) {
 		std::stringstream ss;
 		ss << "Error, ref name: " << chrom_
@@ -175,7 +175,7 @@ void GenomicRegion::checkRegion(const BamTools::BamReader & bReader,
 		throw std::runtime_error{ss.str()};
 	}
 	if (!njh::has(refs, chrom_,
-			[](const BamTools::RefData & rData, const std::string & refName) {
+			[](const RefData & rData, const std::string & refName) {
 					return rData.RefName == refName;})) {
 		std::stringstream ss;
 		ss << "Error, ref name: " << chrom_
@@ -285,19 +285,19 @@ size_t GenomicRegion::distBetweenRegions(const std::string & otherChrom, const s
 }
 
 
-bool GenomicRegion::startsInThisRegion(const BamTools::BamAlignment & bAln,
-		const BamTools::RefVector & refData) const {
+bool GenomicRegion::startsInThisRegion(const BamAlignment & bAln,
+		const RefVector & refData) const {
 	return startsInThisRegion(refData[bAln.RefID].RefName, bAln.Position);
 }
 
-bool GenomicRegion::endsInThisRegion(const BamTools::BamAlignment & bAln,
-		const BamTools::RefVector & refData) const {
+bool GenomicRegion::endsInThisRegion(const BamAlignment & bAln,
+		const RefVector & refData) const {
 	return endsInThisRegion(refData[bAln.RefID].RefName, bAln.GetEndPosition());
 
 }
 
-bool GenomicRegion::fallsInThisRegion(const BamTools::BamAlignment & bAln,
-		const BamTools::RefVector & refData) const {
+bool GenomicRegion::fallsInThisRegion(const BamAlignment & bAln,
+		const RefVector & refData) const {
 
 	return fallsInThisRegion(refData[bAln.RefID].RefName, bAln.Position, bAln.GetEndPosition());
 }
@@ -448,7 +448,7 @@ std::string GenomicRegion::createUidFromCoordsStrand() const {
 	return njh::pasteAsStr(chrom_, "-", start_, "-", end_, "-", reverseSrand_ ? "rev" : "for");
 }
 
-double GenomicRegion::getPercInRegion(const BamTools::BamAlignment & bAln,
+double GenomicRegion::getPercInRegion(const BamAlignment & bAln,
 			const std::string & chrom) const{
 	if (chrom_ != chrom) {
 		return 0;
@@ -541,8 +541,8 @@ seqInfo GenomicRegion::extractSeq(TwoBit::TwoBitFile & twobitReader) const{
 	return seqInfo(bName + "-" + uid_, buffer);
 }
 
-double GenomicRegion::getPercInRegion(const BamTools::BamAlignment & bAln,
-		const BamTools::RefVector & refData) const {
+double GenomicRegion::getPercInRegion(const BamAlignment & bAln,
+		const RefVector & refData) const {
 	if(bAln.RefID < 0){
 		return 0;
 	}

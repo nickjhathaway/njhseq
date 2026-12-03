@@ -42,8 +42,8 @@ public:
 	 * @param refData the ref data from the alignment file so chromosome name can be recovered
 	 * @param keepPlusStrandOrientation whether to keep plus strand orientation or not
 	 */
-	AlignmentResults(const BamTools::BamAlignment & bAln,
-			const BamTools::RefVector & refData, bool keepPlusStrandOrientation = false) ;
+	AlignmentResults(const BamAlignment & bAln,
+			const RefVector & refData, bool keepPlusStrandOrientation = false) ;
 
 	/**@brief extract from a twobit reader the reference sequence from the corresponding alignment
 	 *
@@ -66,7 +66,7 @@ public:
 	 */
 	void setAlignedObjects();
 
-	BamTools::BamAlignment bAln_; /**< the alignment record  */
+	BamAlignment bAln_; /**< the alignment record  */
 	GenomicRegion gRegion_; /**< the genomic region the seq aligned to*/
 	std::shared_ptr<seqInfo> refSeq_; /**< a reference seq record for the genomic region seq is aligned to, must be set with AlignmentResults::setRefSeq*/
 	std::shared_ptr<seqInfo> alnSeq_;/**< a seq record of the aligned bases, set on construction*/

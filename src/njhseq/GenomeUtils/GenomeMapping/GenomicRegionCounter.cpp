@@ -86,8 +86,8 @@ std::vector<GenomicRegion> GenomicRegionCounter::getRegionsLargestOnTop() const 
 }
 
 void GenomicRegionCounter::increaseCounts(
-		const std::vector<BamTools::BamAlignment> & bAlns,
-		const BamTools::RefVector & refData) {
+		const std::vector<BamAlignment> & bAlns,
+		const RefVector & refData) {
 	for (const auto & bAln : bAlns) {
 		GenomicRegion gRegion(bAln, refData);
 		gRegion.setUidWtihCoords();
@@ -134,11 +134,11 @@ std::set<std::string> GenomicRegionCounter::getIntersectingGffIds(const bfs::pat
 GenomicRegionCounter GenomicRegionCounter::countRegionsInBam(const bfs::path & bamFnp){
 		GenomicRegionCounter gCounter;
 
-		BamTools::BamReader bReader;
+		BamReader bReader;
 		bReader.Open(bamFnp.string());
 		checkBamOpenThrow(bReader, bamFnp);
 
-		BamTools::BamAlignment bAln;
+		BamAlignment bAln;
 		auto refData = bReader.GetReferenceData();
 		while (bReader.GetNextAlignment(bAln)) {
 			if (bAln.IsMapped()) {

@@ -249,13 +249,13 @@ public:
 
 	//orientation and eligibility of alignments
 	/**@brief true for primary alignments that are mapped or are an unmapped read with a mapped mate*/
-	static bool alnEligible(const BamTools::BamAlignment & aln);
+	static bool alnEligible(const BamAlignment & aln);
 	/**@brief whether QueryBases are in genome plus orientation; mapped reads always are, an
 	 * unmapped mate only when its 0x10 flag differs from its mate's (the SAM convention stores an
 	 * unmapped mate with the mate's strand flag while a proper pair's mates are on opposite strands) */
-	static bool alnIsPlusOriented(const BamTools::BamAlignment & aln);
+	static bool alnIsPlusOriented(const BamAlignment & aln);
 	/**@brief original sequencing strand, true for reverse; for an unmapped mate the opposite of its mate*/
-	static bool alnSeqStrandIsReverse(const BamTools::BamAlignment & aln);
+	static bool alnSeqStrandIsReverse(const BamAlignment & aln);
 
 	//k-mer hashing (2 bits per base, k <= 32)
 	static bool hashKmer(const std::string & seq, uint32_t start, uint32_t k, uint64_t & out);
@@ -299,7 +299,7 @@ public:
 	/**@brief apply all passes in order to a plus oriented sequence, returns number of bases edited*/
 	uint32_t applyToSeq(std::string & plusSeq) const; //!< sweeps the pass maps until the read is stable, at most maxPasses_ sweeps
 	/**@brief apply to an alignment's QueryBases taking care of orientation, returns number of bases edited*/
-	uint32_t correct(BamTools::BamAlignment & aln) const;
+	uint32_t correct(BamAlignment & aln) const;
 
 private:
 	uint32_t qualityRescued_{0}; //!< corrections admitted only because of a quality drop

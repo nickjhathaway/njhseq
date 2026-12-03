@@ -25,7 +25,7 @@
 //
 
 
-#include <api/BamReader.h>
+#include "njhseq/HtsUtils.h"
 #include <njhcpp/jsonUtils.h>
 
 #include "njhseq/objects/seqObjects/readObject.hpp"
