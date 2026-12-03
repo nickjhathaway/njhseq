@@ -25,6 +25,7 @@
 //
 #include "njhseq/common.h"
 #include "njhseq/alignment/alignerUtils/comparison.hpp"
+#include "njhseq/objects/collapseObjects/chimeraScore/ChimeraScore.hpp"
 
 namespace njhseq {
 
@@ -44,6 +45,9 @@ struct ChimeraOpts {
 	double weakParentFreqs_ = 1;
 	//also mark when the summed counts of the clusters matching each side of a crossover are each at least parentFreqs_ times the candidate
 	bool sumSharedDonors_ = false;
+
+	//score chimeras by how likely their reads are as a chimera (collapser::scoreChimeras) instead of the parent-frequency rules
+	ChimeraScoreOpts scoreOpts_;
 
 	bool extraParentRules() const {
 		return strongParentFreqs_ > 0 || sumSharedDonors_;

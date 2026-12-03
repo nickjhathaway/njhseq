@@ -124,6 +124,23 @@ public:
 	table markChimerasExtraRules(std::vector<READ> &processedReads,
 			aligner &alignerObj, const ChimeraOpts & chiOpts) const;
 
+	/**@brief Score every crossover candidate by how likely its reads are as a chimera and mark it chimeric when its LLR
+	 * (or S) is below the cut-off, see ChimeraScore.hpp. Needs chiOpts.scoreOpts_.calibration_ (mu0, k, cut, sample levels).
+	 *
+	 * Parents are any other cluster with >= minParentReads_ reads and >= minParentFrac_ of the reads (not only more
+	 * abundant ones); every (front, end) parent pair whose matching stretches overlap contributes to the expected reads.
+	 * Parents are compared base by base (exact shared prefix and suffix, as in the reference implementation), not by
+	 * global alignment: the alignment can turn a cluster of nearby SNPs into indels and move the switch window. A candidate
+	 * that one parent explains on its own (shared prefix + suffix cover it, e.g. an indel variant) is not scored.
+	 *
+	 * @param processedReads the clusters of one sample x target (or one replicate), cnt_ is used as the reads
+	 * @param sampleName the sample whose calibrated level is used (0 if not in the calibration)
+	 * @return a table with a row per candidate that is a crossover of two parents
+	 */
+	template<typename READ>
+	table scoreChimeras(std::vector<READ> &processedReads,
+			const ChimeraOpts & chiOpts, const std::string & sampleName) const;
+
 
 };
 
@@ -990,5 +1007,160 @@ table collapser::markChimeras(std::vector<READ> &processedReads,
 	return ret;
 }
 
-}  // namespace njhseq
+template<typename READ>
+table collapser::scoreChimeras(std::vector<READ> &processedReads,
+		const ChimeraOpts & chiOpts, const std::string & sampleName) const {
+	const auto & sOpts = chiOpts.scoreOpts_;
+	if (nullptr == sOpts.calibration_) {
+		std::stringstream ss;
+		ss << __PRETTY_FUNCTION__ << ", error " << "no chimera score calibration set" << "\n";
+		throw std::runtime_error { ss.str() };
+	}
+	const auto & cal = *sOpts.calibration_;
+	table ret(VecStr { "sample", "read", "readCnt", "totalReads", "cut", "frac", "alpha", "mu", "S", "LLR",
+		"fold", "nPairs", "wMax", "bestFront", "bestEnd", "bestW", "marked" });
+	if (processedReads.size() < 3) {
+		return ret;
+	}
+	double total = 0;
+	double minKeptCnt = std::numeric_limits<double>::max();
+	for (const auto & read : processedReads) {
+		total += getSeqBase(read).cnt_;
+		if (getSeqBase(read).cnt_ > sOpts.keptAbove_) {
+			minKeptCnt = std::min(minKeptCnt, getSeqBase(read).cnt_);
+		}
+	}
+	//the read cut: the calibration's, lowered to the smallest kept cluster when the input kept clusters below it (e.g. a
+	//relative cluster cut-off), so that every kept cluster is scored and the LLR is censored where the calls actually were
+	const uint32_t cut = minKeptCnt >= cal.cut_ ? cal.cut_
+			: std::max<uint32_t>(1, static_cast<uint32_t>(std::floor(minKeptCnt)));
+	const double alpha = cal.sampleLevel(sampleName);
+	const double base = std::log(total) + cal.mu0_ + alpha;
+	std::vector<size_t> parents;
+	for (const auto pos : iter::range(processedReads.size())) {
+		const auto & seqBase = getSeqBase(processedReads[pos]);
+		if (seqBase.cnt_ >= sOpts.minParentReads_ && seqBase.cnt_ / total >= sOpts.minParentFrac_) {
+			parents.emplace_back(pos);
+		}
+	}
+	if (parents.size() < 2) {
+		return ret;
+	}
+	const size_t noEnd = std::numeric_limits<size_t>::max();
+	struct Donor {
+		size_t readPos_;
+		size_t frontPos_;
+		size_t endPos_;
+	};
+	auto parentDiffs = [](const std::string & a, const std::string & b) -> double {
+		if (a.size() != b.size()) {
+			return 2;
+		}
+		uint32_t diffs = 0;
+		for (const auto pos : iter::range(a.size())) {
+			if (a[pos] != b[pos]) {
+				++diffs;
+			}
+		}
+		return diffs;
+	};
+	for (const auto subPos : iter::range(processedReads.size())) {
+		const auto & candidate = getSeqBase(processedReads[subPos]);
+		if (candidate.cnt_ < cut) {
+			continue;
+		}
+		std::vector<Donor> donors;
+		//exact matching stretches: frontPos = length of the prefix shared with the parent, endPos = the position just before
+		//the suffix shared with it; a candidate one parent covers entirely (an indel variant of it) is not a crossover
+		bool coveredByOneParent = false;
+		const auto & candSeq = candidate.seq_;
+		for (const auto pos : parents) {
+			const auto & parentSeq = getSeqBase(processedReads[pos]).seq_;
+			if (pos == subPos || parentSeq == candSeq) {
+				continue;
+			}
+			const size_t shorter = std::min(parentSeq.size(), candSeq.size());
+			size_t prefix = 0;
+			while (prefix < shorter && parentSeq[prefix] == candSeq[prefix]) {
+				++prefix;
+			}
+			size_t suffix = 0;
+			while (suffix < shorter
+					&& parentSeq[parentSeq.size() - 1 - suffix] == candSeq[candSeq.size() - 1 - suffix]) {
+				++suffix;
+			}
+			if (prefix + suffix >= candSeq.size()) {
+				coveredByOneParent = true;
+				break;
+			}
+			const size_t endPos = suffix > 0 ? candSeq.size() - suffix - 1 : noEnd;
+			if (0 == prefix && noEnd == endPos) {
+				continue;
+			}
+			donors.emplace_back(Donor { pos, prefix, endPos });
+		}
+		if (coveredByOneParent) {
+			continue;
+		}
+		if (donors.size() < 2) {
+			continue;
+		}
+		const double seqLen = len(candidate);
+		double mu = 0;
+		double fold = 0;
+		uint32_t nPairs = 0;
+		size_t wMax = 0;
+		double bestEta = -std::numeric_limits<double>::infinity();
+		size_t bestFront = 0;
+		size_t bestEnd = 0;
+		size_t bestW = 0;
+		for (const auto & front : donors) {
+			if (0 == front.frontPos_) {
+				continue;
+			}
+			for (const auto & end : donors) {
+				if (end.readPos_ == front.readPos_ || noEnd == end.endPos_ || end.endPos_ >= front.frontPos_) {
+					continue;
+				}
+				//w: breakpoints from just after the last mismatch to the end parent up to the first mismatch to the front parent
+				const size_t w = front.frontPos_ - end.endPos_;
+				if (w < sOpts.minWindow_) {
+					continue;
+				}
+				const auto & frontSeq = getSeqBase(processedReads[front.readPos_]);
+				const auto & endSeq = getSeqBase(processedReads[end.readPos_]);
+				const double bpMid = std::abs((end.endPos_ + 1 + front.frontPos_) / 2.0 / seqLen - 0.5);
+				const double eta = base
+						+ sOpts.shape_.term(w, frontSeq.cnt_ / total, endSeq.cnt_ / total, bpMid,
+								parentDiffs(frontSeq.seq_, endSeq.seq_));
+				mu += std::exp(eta);
+				fold = std::max(fold, std::min(frontSeq.cnt_, endSeq.cnt_) / candidate.cnt_);
+				++nPairs;
+				wMax = std::max(wMax, w);
+				if (eta > bestEta) {
+					bestEta = eta;
+					bestFront = front.readPos_;
+					bestEnd = end.readPos_;
+					bestW = w;
+				}
+			}
+		}
+		if (0 == nPairs) {
+			continue;
+		}
+		const double sScore = chimeraScore::sScore(candidate.cnt_, mu);
+		const double llr = chimeraScore::llr(candidate.cnt_, mu, total, cal.k_, cut);
+		const bool marked = sOpts.useS_ ? sScore < sOpts.sCutOff_ : llr < sOpts.llrCutOff_;
+		if (marked) {
+			getSeqBase(processedReads[subPos]).markAsChimeric();
+		}
+		ret.content_.emplace_back(toVecStr(sampleName,
+				getSeqBase(processedReads[subPos]).name_, candidate.cnt_, total, cut,
+				candidate.cnt_ / total, alpha, mu, sScore, llr, fold, nPairs, wMax,
+				getSeqBase(processedReads[bestFront]).name_,
+				getSeqBase(processedReads[bestEnd]).name_, bestW, njh::boolToStr(marked)));
+	}
+	return ret;
+}
 
+}  // namespace njhseq

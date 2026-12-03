@@ -240,7 +240,20 @@ void SampleCollapseCollection::setUpSample(const std::string & sampleName,
 			for(auto & clus : clusters){
 				clus.seqBase_.unmarkAsChimeric();
 			}
-			collapserObj.markChimeras(clusters, alignerObj, chiOpts);
+			if (chiOpts.scoreOpts_.use_) {
+				auto scores = collapserObj.scoreChimeras(clusters, chiOpts, sampleName);
+				if (!scores.content_.empty()) {
+					scores.addColumn(VecStr { rep.second.repName_ }, "replicate");
+					std::lock_guard<std::mutex> lock(mut_);
+					if (chimeraScores_.columnNames_.empty()) {
+						chimeraScores_ = scores;
+					} else {
+						chimeraScores_.rbind(scores, false);
+					}
+				}
+			} else {
+				collapserObj.markChimeras(clusters, alignerObj, chiOpts);
+			}
 		}
 		clusterVec::allSetFractionClusters(clusters);
 		if(rep.second.reNameInput_){
@@ -2246,6 +2259,14 @@ void SampleCollapseCollection::excludeOnFrac(const std::string & sampleName,
 	}
 }
 
+void SampleCollapseCollection::writeChimeraScores(const bfs::path & fnp, bool overWrite) const {
+	if (chimeraScores_.columnNames_.empty()) {
+		return;
+	}
+	auto outOpts = TableIOOpts::genTabFileOut(fnp, true);
+	outOpts.out_.overWriteFile_ = overWrite;
+	chimeraScores_.outPutContents(outOpts);
+}
+
 }  // namespace collapse
 }  // namespace njhseq
-
