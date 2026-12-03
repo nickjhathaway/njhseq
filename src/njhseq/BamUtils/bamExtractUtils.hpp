@@ -23,12 +23,12 @@
 // You should have received a copy of the GNU General Public License
 // along with njhseq.  If not, see <http://www.gnu.org/licenses/>.
 //
-#include "njhseq/BamToolsUtils/BamToolsUtils.hpp"
+#include "njhseq/BamUtils/BamUtils.hpp"
 #include "njhseq/objects/BioDataObject/GenomicRegion.hpp"
 #include "njhseq/objects/seqObjects/Paired/PairedRead.hpp"
 #include "njhseq/readVectorManipulation/readVectorHelpers/readChecker.hpp"
-#include "njhseq/BamToolsUtils/StrandBiasKmerCorrector.hpp"
-#include "njhseq/BamToolsUtils/SoftClipFilter.hpp"
+#include "njhseq/BamUtils/StrandBiasKmerCorrector.hpp"
+#include "njhseq/BamUtils/SoftClipFilter.hpp"
 
 
 namespace njhseq {

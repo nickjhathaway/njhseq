@@ -9,11 +9,11 @@
 
 #include "njhseq/seqToolsUtils/tandemRepeatUtils.hpp"
 
-#include "njhseq/BamToolsUtils/BamToolsUtils.hpp"
+#include "njhseq/BamUtils/BamUtils.hpp"
 #include "njhseq/objects/BioDataObject/BioRecordsUtils/BedUtility.hpp"
 #include "njhseq/readVectorManipulation/readVectorOperations/massGetters.hpp"
 #include "njhseq/objects/BioDataObject/GenomicRegion.hpp"
-#include "njhseq/BamToolsUtils/BamToolsUtils.hpp"
+#include "njhseq/BamUtils/BamUtils.hpp"
 
 
 namespace njhseq {

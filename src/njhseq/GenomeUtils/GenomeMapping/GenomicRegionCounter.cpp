@@ -27,7 +27,7 @@
 #include "GenomicRegionCounter.hpp"
 #include "njhseq/objects/BioDataObject/BioDataFileIO.hpp"
 #include "njhseq/objects/BioDataObject/GFFCore.hpp"
-#include "njhseq/BamToolsUtils.h"
+#include "njhseq/BamUtils.h"
 
 
 

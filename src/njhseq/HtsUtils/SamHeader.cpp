@@ -103,7 +103,7 @@ void SamHeader::parse() {
 				if (startsWith(tok, "SN:")) {
 					ref.RefName = tok.substr(3);
 				} else if (startsWith(tok, "LN:")) {
-					ref.RefLength = static_cast<int32_t>(std::stoll(tok.substr(3)));
+					ref.RefLength = static_cast<uint32_t>(std::stoull(tok.substr(3)));
 				}
 			}
 			Sequences.emplace_back(ref);

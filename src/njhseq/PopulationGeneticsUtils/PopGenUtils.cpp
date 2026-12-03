@@ -10,6 +10,25 @@
 
 namespace njhseq {
 
+namespace {
+
+/**@brief Parse bed records from text the way getBeds() reads a file, skipping empty and # lines
+ *
+ */
+std::vector<std::shared_ptr<Bed6RecordCore>> getBedsFromText(const std::string & text) {
+	std::vector<std::shared_ptr<Bed6RecordCore>> ret;
+	std::stringstream in(text);
+	std::string line;
+	while (njh::files::crossPlatGetline(in, line)) {
+		if (line.empty() || '#' == line.front()) {
+			continue;
+		}
+		ret.emplace_back(std::make_shared<Bed6RecordCore>(line));
+	}
+	return ret;
+}
+
+}  // namespace
 
 
 TranslatorByAlignment::TranslatorByAlignmentResult collapseAndCallVariants(const CollapseAndCallVariantsPars & pars, const std::vector<seqInfo> & input){
@@ -53,7 +72,14 @@ TranslatorByAlignment::TranslatorByAlignmentResult collapseAndCallVariants(const
 	inputSeqs.renameBaseOnFreq(pars.identifier);
 	//write out seqs
 	auto uniqueSeqsOpts = SeqIOOptions::genFastaOutGz(njh::files::make_path(pars.outputDirectory, "uniqueSeqs.fasta.gz"));
-	inputSeqs.writeOutAll(pars.outputDirectory, "uniqueSeqs");
+	if (pars.lowWrite) {
+		//all but the names table
+		inputSeqs.writeOutSeqsOrdCnt(uniqueSeqsOpts);
+		inputSeqs.writeOutMetaFields(OutOptions(njh::files::make_path(pars.outputDirectory, "uniqueSeqs_meta.tab.txt.gz")));
+		inputSeqs.writeLabIsolateNames(OutOptions(njh::files::make_path(pars.outputDirectory, "uniqueSeqs_labIsolateNames.tab.txt.gz")));
+	} else {
+		inputSeqs.writeOutAll(pars.outputDirectory, "uniqueSeqs");
+	}
 	if(pars.exportLabIsolateSeqs) {
 		auto labIsolateSeqsOpts = SeqIOOptions::genFastaOutGz(njh::files::make_path(pars.outputDirectory, "refSeqs.fasta.gz"));
 		inputSeqs.writeOutLabIsolateSeqs(labIsolateSeqsOpts);
@@ -95,6 +121,7 @@ TranslatorByAlignment::TranslatorByAlignmentResult collapseAndCallVariants(const
 	std::unique_ptr<TranslatorByAlignment> translator = std::make_unique<TranslatorByAlignment>(pars.transPars);
 	//translator->pars_.keepTemporaryFiles_ = true;
 	translator->pars_.workingDirtory_ = variantInfoDir;
+	translator->pars_.lowWrite_ = translator->pars_.lowWrite_ || pars.lowWrite;
 	// std::unordered_map<std::string, std::unordered_set<std::string>> sampNamesForPopHaps;
 	// for(const auto pos : iter::range(inputSeqs.size())){
 	// 	sampNamesForPopHaps[inputSeqs.seqs_[pos]->name_] = sampNamesPerSeq[pos];
@@ -155,17 +182,25 @@ TranslatorByAlignment::TranslatorByAlignmentResult collapseAndCallVariants(const
 	std::unordered_map<std::string, std::set<uint32_t>> knownAAMutsChromPositions;
 
 	//std::cout << __FILE__ << " " << __LINE__ << std::endl;
+	//the locations, translations and amino acid typing are kept for the summary table
+	std::stringstream seqLocationsBed;
+	std::stringstream translatedLocationsBed;
+	std::stringstream seqsAATypedTab;
+	std::vector<seqInfo> translatedInputSeqs;
 	{
-		OutputStream popBedLocs(njh::files::make_path(variantInfoDir, "inputSeqs.bed"));
-		translatedRes.writeOutSeqAlnIndvVars(njh::files::make_path(variantInfoDir, "variantsPerSeqAln.tab.txt.gz"));
-		translatedRes.writeSeqLocations(popBedLocs);
+		translatedRes.writeSeqLocations(seqLocationsBed);
+		if (!pars.lowWrite) {
+			OutputStream popBedLocs(njh::files::make_path(variantInfoDir, "inputSeqs.bed"));
+			translatedRes.writeOutSeqAlnIndvVars(njh::files::make_path(variantInfoDir, "variantsPerSeqAln.tab.txt.gz"));
+			popBedLocs << seqLocationsBed.str();
+		}
 		//std::cout << __FILE__ << " " << __LINE__ << std::endl;
 
 		OutputStream seqsUnableToBeMappedOut(njh::files::make_path(variantInfoDir, "seqsUnableToBeMapped.txt"));
 		seqsUnableToBeMappedOut << njh::conToStr(translatedRes.seqsUnableToBeMapped_, "\n") << std::endl;
 		OutputStream seqsTranslationFilteredOut(njh::files::make_path(variantInfoDir, "seqsTranslationFiltered.txt"));
 		seqsTranslationFilteredOut << njh::conToStr(translatedRes.seqsTranslationFiltered_, "\n") << std::endl;
-		if(!translatedRes.seqsSplitOnNs_.empty()){
+		if(!pars.lowWrite && !translatedRes.seqsSplitOnNs_.empty()){
 			//seqs split at runs of N and aligned piece by piece (--splitOnNs)
 			OutputStream seqsSplitOnNsOut(njh::files::make_path(variantInfoDir, "seqsSplitOnNs.tab.txt"));
 			seqsSplitOnNsOut << "name\tcombination" << std::endl;
@@ -178,7 +213,6 @@ TranslatorByAlignment::TranslatorByAlignmentResult collapseAndCallVariants(const
 	//std::cout << __FILE__ << " " << __LINE__ << std::endl;
 	if(!translatedRes.translations_.empty()){
 		watch.startNewLap("writing translation output - initial");
-		SeqOutput transwriter(SeqIOOptions::genFastaOutGz(njh::files::make_path(variantInfoDir, "translatedInput.fasta.gz")));
 		//std::cout << __FILE__ << " " << __LINE__ << std::endl;
 		std::unordered_map<std::string, std::vector<seqInfo>> translatedSeqsByTranscript;
 		std::unordered_map<std::string, std::vector<std::unordered_set<std::string>>> translatedSeqInputNames;
@@ -188,12 +222,15 @@ TranslatorByAlignment::TranslatorByAlignmentResult collapseAndCallVariants(const
 		for(const auto & seqName : seqNames){
 			//std::cout << __FILE__ << " " << __LINE__ << std::endl;
 			for(const auto & transcript : translatedRes.translations_.at(seqName)){
-				transwriter.openWrite(transcript.second.translation_);
+				translatedInputSeqs.emplace_back(transcript.second.translation_);
 				translatedSeqsByTranscript[transcript.first].emplace_back(transcript.second.translation_);
 				translatedSeqsByTranscript[transcript.first].back().cnt_ = inputSeqs.names_[seqNameKey[seqName]].size();
 				translatedSeqInputNames[transcript.first].emplace_back(inputSeqs.names_[seqNameKey[seqName]]);
 			}
 			//std::cout << __FILE__ << " " << __LINE__ << std::endl;
+		}
+		if (!pars.lowWrite) {
+			SeqOutput::write(translatedInputSeqs, SeqIOOptions::genFastaOutGz(njh::files::make_path(variantInfoDir, "translatedInput.fasta.gz")));
 		}
 		//std::cout << __FILE__ << " " << __LINE__ << std::endl;
 
@@ -228,7 +265,9 @@ TranslatorByAlignment::TranslatorByAlignmentResult collapseAndCallVariants(const
 
 			//write out seqs
 			watch.startNewLap(njh::pasteAsStr("writing translation output - ", translatedSeqs.first, " - write out seqs"));
-			inputTranslatedSeq.writeOutAll(variantInfoDir, njh::pasteAsStr(translatedSeqs.first, "-", "uniqueTranslatedSeqs"));
+			if (!pars.lowWrite) {
+				inputTranslatedSeq.writeOutAll(variantInfoDir, njh::pasteAsStr(translatedSeqs.first, "-", "uniqueTranslatedSeqs"));
+			}
 			//get div measures
 			watch.startNewLap(njh::pasteAsStr("writing translation output - ", translatedSeqs.first, " - get div measures"));
 
@@ -252,6 +291,9 @@ TranslatorByAlignment::TranslatorByAlignmentResult collapseAndCallVariants(const
 					<< "\t" << inputTranslatedSeq_prevs[seq->seq_] << std::endl;
 			}
 
+			if (pars.lowWrite) {
+				continue;
+			}
 			watch.startNewLap(njh::pasteAsStr("writing translation output - ", translatedSeqs.first, " - translatedSeqsAATyped"));
 			OutputStream outAATyped(njh::files::make_path(variantInfoDir, njh::pasteAsStr(translatedSeqs.first, "-", "translatedSeqsAATyped.tab.txt.gz") ) );
 			outAATyped << "name\tfullTyped\tknownTyped\tvariantTyped" << std::endl;
@@ -269,14 +311,14 @@ TranslatorByAlignment::TranslatorByAlignmentResult collapseAndCallVariants(const
 		//std::cout << __FILE__ << " " << __LINE__ << std::endl;
 		watch.startNewLap(njh::pasteAsStr("writing translation output - ", "writeSeqLocationsTranslation"));
 
-		{
+		translatedRes.writeSeqLocationsTranslation(translatedLocationsBed);
+		if (!pars.lowWrite) {
 			OutputStream transBedLocs(njh::files::make_path(variantInfoDir, "translatedInput.bed"));
+			transBedLocs << translatedLocationsBed.str();
 			//std::cout << __FILE__ << " " << __LINE__ << std::endl;
-			translatedRes.writeSeqLocationsTranslation(transBedLocs);
+			watch.startNewLap(njh::pasteAsStr("writing translation output - ", "writeOutTranslatedIndvVars"));
+			translatedRes.writeOutTranslatedIndvVars(njh::files::make_path(variantInfoDir, "variantsPerTranslatedSeq.tab.txt.gz"), translator->knownAminoAcidPositions_);
 		}
-		//std::cout << __FILE__ << " " << __LINE__ << std::endl;
-		watch.startNewLap(njh::pasteAsStr("writing translation output - ", "writeOutTranslatedIndvVars"));
-		translatedRes.writeOutTranslatedIndvVars(njh::files::make_path(variantInfoDir, "variantsPerTranslatedSeq.tab.txt.gz"), translator->knownAminoAcidPositions_);
 		//std::cout << __FILE__ << " " << __LINE__ << std::endl;
 		{
 			watch.startNewLap(njh::pasteAsStr("writing translation output - prior to - write out vcf fixed info"));
@@ -469,8 +511,11 @@ TranslatorByAlignment::TranslatorByAlignmentResult collapseAndCallVariants(const
 					}
 				}
 				//std::cout << __FILE__ << " " << __LINE__ << std::endl;
-				watch.startNewLap(njh::pasteAsStr("writing translation output - ", varPerTrans.first, " - writeOutSNPsFinalInfo"));
-				varPerTrans.second.writeOutSNPsFinalInfo(njh::files::make_path(variantInfoDir, njh::pasteAsStr(varPerTrans.first +  "-protein_aminoAcidVariable.tab.txt.gz")), varPerTrans.first, true);
+				if (!pars.lowWrite) {
+					watch.startNewLap(njh::pasteAsStr("writing translation output - ", varPerTrans.first, " - writeOutSNPsFinalInfo"));
+					varPerTrans.second.writeOutSNPsFinalInfo(njh::files::make_path(variantInfoDir, njh::pasteAsStr(varPerTrans.first +  "-protein_aminoAcidVariable.tab.txt.gz")), varPerTrans.first, true);
+				}
+				//the known positions are also flagged in the genomic vcfs
 				std::set<uint32_t> knownMutationsLocationsZeroBased;
 				//std::cout << __FILE__ << " " << __LINE__ << std::endl;
 				for(const auto & snpPos : varPerTrans.second.allBases){
@@ -485,6 +530,9 @@ TranslatorByAlignment::TranslatorByAlignmentResult collapseAndCallVariants(const
 					}
 				}
 				//std::cout << __FILE__ << " " << __LINE__ << std::endl;
+				if (pars.lowWrite) {
+					continue;
+				}
 				varPerTrans.second.writeOutSNPsAllInfo(njh::files::make_path(variantInfoDir, njh::pasteAsStr(varPerTrans.first +  "-protein_aminoAcidsAll.tab.txt.gz")), varPerTrans.first, true);
 				if(!varPerTrans.second.variablePositons_.empty()){
 					GenomicRegion variableRegion = varPerTrans.second.getVariableRegion();
@@ -499,7 +547,11 @@ TranslatorByAlignment::TranslatorByAlignmentResult collapseAndCallVariants(const
 			}
 			//std::cout << __FILE__ << " " << __LINE__ << std::endl;
 			watch.startNewLap(njh::pasteAsStr("writing translation output - writeOutAATypedInfo"));
-			translatedRes.writeOutAATypedInfo(njh::files::make_path(variantInfoDir, "seqsAATyped.tab.txt.gz"));
+			translatedRes.writeOutAATypedInfo(seqsAATypedTab);
+			if (!pars.lowWrite) {
+				OutputStream seqsAATypedOut(njh::files::make_path(variantInfoDir, "seqsAATyped.tab.txt.gz"));
+				seqsAATypedOut << seqsAATypedTab.str();
+			}
 			//std::cout << __FILE__ << " " << __LINE__ << std::endl;
 		}
 	}
@@ -717,6 +769,9 @@ TranslatorByAlignment::TranslatorByAlignmentResult collapseAndCallVariants(const
 				vcfComplexOuptutForChrom.writeOutFixedAndSampleMeta(genomeComplexVcfWithSamples);
 			}
 		}
+		if (pars.lowWrite) {
+			continue;
+		}
 		varPerChrom.second.writeOutSNPsFinalInfo(njh::files::make_path(variantInfoDir, njh::pasteAsStr(varPerChrom.first +  "-SNPs.tab.txt.gz")), varPerChrom.first);
 		if(!knownAAMutsChromPositions[varPerChrom.first].empty()){
 			//just positions covered
@@ -737,7 +792,7 @@ TranslatorByAlignment::TranslatorByAlignmentResult collapseAndCallVariants(const
 		}
 	}
 	//std::cout << __FILE__ << " " << __LINE__ << std::endl;
-	{
+	if (!pars.lowWrite) {
 		auto snpTyped = translatedRes.genSeqSNPTypedStr();
 		OutputStream snpTypedOut(njh::files::make_path(variantInfoDir, "seqSNPTyped.tab.txt.gz"));
 		snpTypedOut << "name\tsnpTyped" << std::endl;
@@ -963,7 +1018,7 @@ TranslatorByAlignment::TranslatorByAlignmentResult collapseAndCallVariants(const
 	{
 		// std::cout << __FILE__ << " " << __LINE__ << std::endl;
 		OutputStream summaryTable(njh::files::make_path(pars.outputDirectory, "summaryTable.tab.txt.gz"));
-		auto genomicLocs = getBeds(njh::files::make_path(variantInfoDir, "inputSeqs.bed"));
+		auto genomicLocs = getBedsFromText(seqLocationsBed.str());
 		std::unordered_map<std::string, std::shared_ptr<Bed6RecordCore>> genomicLocationByName;
 		for(const auto & genomicLoc : genomicLocs) {
 			genomicLocationByName[genomicLoc->name_] = genomicLoc;
@@ -973,20 +1028,18 @@ TranslatorByAlignment::TranslatorByAlignmentResult collapseAndCallVariants(const
 		std::unordered_map<std::string, std::unordered_map<std::string, std::shared_ptr<seqInfo>>> translatedSeqsByName;
 		std::unordered_map<std::string, std::unordered_map<std::string, std::string>> allKnownTyped;
 		std::unordered_map<std::string, std::unordered_map<std::string, std::string>> allFullTyped;
-		auto transcriptsBedFnp = njh::files::make_path(variantInfoDir, "translatedInput.bed");
-
-		if(bfs::exists(transcriptsBedFnp)) {
+		if(!translatedRes.translations_.empty()) {
 			//some targets will intersect with no genes
-			auto proteinLocs = getBeds(transcriptsBedFnp);
+			auto proteinLocs = getBedsFromText(translatedLocationsBed.str());
 			for(const auto & proteinLoc : proteinLocs) {
 				transcriptionLocationByName[proteinLoc->chrom_][proteinLoc->name_] = proteinLoc;
 				if("*" != proteinLoc->chrom_) {
 					transcripts.emplace(proteinLoc->chrom_);
 				}
 			}
-			SeqInput translationReader(SeqIOOptions::genFastaInGz(njh::files::make_path(variantInfoDir, "translatedInput.fasta.gz")));
-			auto translatedSeqs = translationReader.readAllReadsPtrs<seqInfo>();
-			for(const auto & translatedSeq : translatedSeqs) {
+			for(const auto & translation : translatedInputSeqs) {
+				//just the name and sequence, as reading them back from translatedInput.fasta.gz gives
+				auto translatedSeq = std::make_shared<seqInfo>(translation.name_, translation.seq_);
 				MetaDataInName meta(translatedSeq->name_);
 				auto transcript = meta.getMeta("transcript");
 				meta.removeMeta("transcript");
@@ -995,7 +1048,7 @@ TranslatorByAlignment::TranslatorByAlignmentResult collapseAndCallVariants(const
 				transcripts.emplace(transcript);
 			}
 
-			table seqsAATyped(njh::files::make_path(variantInfoDir, "seqsAATyped.tab.txt.gz"), "\t", true);
+			table seqsAATyped(seqsAATypedTab, "\t", true);
 			for(const auto & row : seqsAATyped) {
 				if(njh::notIn(row[seqsAATyped.getColPos("fullTyped")], VecStr{"Untranslatable", "Unmappable"})) {
 					// std::cout << __FILE__ << " " << __LINE__ << std::endl;
@@ -1077,8 +1130,10 @@ TranslatorByAlignment::TranslatorByAlignmentResult collapseAndCallVariants(const
 		}
 	}
 	// std::cout << __FILE__ << " " << __LINE__ << std::endl;
-	OutputStream timeLog(njh::files::make_path(pars.outputDirectory, "timeLog.txt"));
-	watch.logLapTimes(timeLog,true, 6, true);
+	if (!pars.lowWrite) {
+		OutputStream timeLog(njh::files::make_path(pars.outputDirectory, "timeLog.txt"));
+		watch.logLapTimes(timeLog,true, 6, true);
+	}
 	return translatedRes;
 }
 

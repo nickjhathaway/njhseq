@@ -21,13 +21,21 @@ using namespace htsTest;
 
 namespace {
 
+// BamTools keeps phred+33 text, or the 0xFF bytes when there are no qualities; njhseq keeps raw scores, empty when none
+std::string bamToolsStyleQuals(const njhseq::BamAlignment & aln) {
+	if (aln.Qualities.empty() && !aln.QueryBases.empty()) {
+		return std::string(aln.QueryBases.size(), static_cast<char>(0xFF));
+	}
+	return aln.GetQualitiesString();
+}
+
 void requireSame(const BamTools::BamAlignment & expected, const njhseq::BamAlignment & got) {
 	INFO("read " << expected.Name);
 	REQUIRE(got.Name == expected.Name);
 	REQUIRE(got.Length == expected.Length);
 	REQUIRE(got.QueryBases == expected.QueryBases);
 	REQUIRE(got.AlignedBases == expected.AlignedBases);
-	REQUIRE(got.Qualities == expected.Qualities);
+	REQUIRE(bamToolsStyleQuals(got) == expected.Qualities);
 	REQUIRE(got.TagData == expected.TagData);
 	REQUIRE(got.RefID == expected.RefID);
 	REQUIRE(got.Position == expected.Position);
@@ -44,7 +52,12 @@ void requireSame(const BamTools::BamAlignment & expected, const njhseq::BamAlign
 	}
 	for (bool usePadded : {false, true}) {
 		for (bool closedInterval : {false, true}) {
-			REQUIRE(got.GetEndPosition(usePadded, closedInterval) == expected.GetEndPosition(usePadded, closedInterval));
+			if (expected.Position < 0) {
+				// BamTools gives -1 + the CIGAR's reference length (- 1); njhseq gives NoPosition for unplaced records
+				REQUIRE(got.GetEndPosition(usePadded, closedInterval) == njhseq::BamAlignment::NoPosition);
+			} else {
+				REQUIRE(got.GetEndPosition(usePadded, closedInterval) == static_cast<uint32_t>(expected.GetEndPosition(usePadded, closedInterval)));
+			}
 		}
 	}
 	REQUIRE(got.IsDuplicate() == expected.IsDuplicate());
@@ -250,7 +263,7 @@ TEST_CASE("njhseq::BamWriter writes the same records as BamTools' BamWriter", "[
 		INFO("read " << byHts[pos].Name);
 		REQUIRE(byHts[pos].Name == byBamTools[pos].Name);
 		REQUIRE(byHts[pos].QueryBases == byBamTools[pos].QueryBases);
-		REQUIRE(byHts[pos].Qualities == byBamTools[pos].Qualities);
+		REQUIRE(bamToolsStyleQuals(byHts[pos]) == byBamTools[pos].Qualities);
 		REQUIRE(byHts[pos].TagData == byBamTools[pos].TagData);
 		REQUIRE(byHts[pos].CigarData == byBamTools[pos].CigarData);
 		REQUIRE(byHts[pos].RefID == byBamTools[pos].RefID);

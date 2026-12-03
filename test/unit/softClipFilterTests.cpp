@@ -1,5 +1,5 @@
 #include <catch_amalgamated.hpp>
-#include "njhseq/BamToolsUtils/SoftClipFilter.hpp"
+#include "njhseq/BamUtils/SoftClipFilter.hpp"
 
 using namespace njhseq;
 
@@ -24,7 +24,7 @@ njhseq::BamAlignment makeAln(const std::string & seq, int32_t pos, const std::ve
 	njhseq::BamAlignment aln;
 	aln.Name = "read";
 	aln.QueryBases = seq;
-	aln.Qualities = std::string(seq.size(), 'I');
+	aln.Qualities = std::vector<uint8_t>(seq.size(), 40);  // 'I' in phred+33
 	aln.RefID = 0;
 	aln.Position = pos;
 	aln.CigarData = cigar;

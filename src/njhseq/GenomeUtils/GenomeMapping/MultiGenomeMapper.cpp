@@ -23,7 +23,7 @@
 // along with njhseq.  If not, see <http://www.gnu.org/licenses/>.
 //
 #include "MultiGenomeMapper.hpp"
-#include "njhseq/BamToolsUtils.h"
+#include "njhseq/BamUtils.h"
 #include "njhseq/objects/BioDataObject.h"
 
 

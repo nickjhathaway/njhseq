@@ -18,14 +18,14 @@
 // along with njhseq.  If not, see <http://www.gnu.org/licenses/>.
 //
 /*
- * BamToolsUtils.cpp
+ * BamUtils.cpp
  *
  *  Created on: May 28, 2015
  *      Author: nick
  */
 
 #include "njhseq/HtsUtils.h"
-#include "BamToolsUtils.hpp"
+#include "BamUtils.hpp"
 
 namespace njhseq {
 
@@ -204,7 +204,8 @@ alnInfoLocal bamAlnToAlnInfoLocal(const std::vector<CigarOp> & cigarData){
 
 
 seqInfo bamAlnToSeqInfo(const BamAlignment & aln, bool keepPlusStrandOrientation) {
-	auto ret = seqInfo(aln.Name, aln.QueryBases, aln.Qualities, SangerQualOffset);
+	// records without stored qualities get 40 for every base, as seqInfo(name, seq) does
+	auto ret = aln.HasQualities() ? seqInfo(aln.Name, aln.QueryBases, aln.Qualities) : seqInfo(aln.Name, aln.QueryBases);
 	if (aln.IsReverseStrand() && !keepPlusStrandOrientation) {
 		ret.reverseComplementRead(false, true);
 	}
@@ -225,15 +226,7 @@ void bamWriteFasta(const BamAlignment & aln,
 
 void bamWriteFastq(const BamAlignment & aln,
 		std::ostream & out){
-	if(aln.IsReverseStrand()){
-		auto tempInfo = bamAlnToSeqInfo(aln);
-		tempInfo.outPutFastq(out);
-	}else{
-		out << "@" << aln.Name << "\n";
-		out << aln.QueryBases << "\n";
-		out << "+\n";
-		out << aln.Qualities << "\n";
-	}
+	bamAlnToSeqInfo(aln).outPutFastq(out);
 }
 
 
@@ -242,7 +235,7 @@ bool IsBamSorted(const std::string & filename, bool verbose) {
 	bReader.Open(filename);
 	BamAlignment aln;
 	BamAlignment previousAln;
-	std::vector<int32_t> alreadySeenRefIds;
+	std::vector<uint32_t> alreadySeenRefIds;
 	bReader.GetNextAlignmentCore(previousAln);
 	uint32_t count = 1;
 	while (bReader.GetNextAlignmentCore(aln)) {
@@ -350,14 +343,14 @@ void logAlnInfo(std::ostream & out, RefVector & refInfo,
 	out << indent << "aln.Name:                       " << aln.Name << std::endl;
 	out << indent << "aln.MapQuality:                 " << aln.MapQuality<< std::endl;
 	out << indent << "aln.IsFirstMate():              " << njh::colorBool(aln.IsFirstMate()) << std::endl;
-	out << indent << "aln.Position:                   " << aln.Position << std::endl;
-	out << indent << "refInfo[aln.RefID].RefName:     " << refInfo[aln.RefID].RefName << std::endl;
-	out << indent << "aln.GetEndPosition():           " << aln.GetEndPosition() << std::endl;
+	out << indent << "aln.Position:                   " << BamAlignment::asFileValue(aln.Position) << std::endl;
+	out << indent << "refInfo[aln.RefID].RefName:     " << (aln.RefID < refInfo.size() ? refInfo[aln.RefID].RefName : std::string("*")) << std::endl;
+	out << indent << "aln.GetEndPosition():           " << BamAlignment::asFileValue(aln.GetEndPosition()) << std::endl;
 	out << indent << "aln.IsReverseStrand():          " << njh::colorBool(aln.IsReverseStrand()) << std::endl;
 	out << indent << "aln.AlignedBases.size():        " << aln.AlignedBases.size() << std::endl;
 	out << indent << "aln.QueryBases.size():          " << aln.QueryBases.size() << std::endl;
-	out << indent << "aln.MatePosition:               " << aln.MatePosition << std::endl;
-	out << indent << "refInfo[aln.MateRefID].RefName: " << refInfo[aln.MateRefID].RefName << std::endl;
+	out << indent << "aln.MatePosition:               " << BamAlignment::asFileValue(aln.MatePosition) << std::endl;
+	out << indent << "refInfo[aln.MateRefID].RefName: " << (aln.MateRefID < refInfo.size() ? refInfo[aln.MateRefID].RefName : std::string("*")) << std::endl;
 	out << indent << "aln.IsMateReverseStrand():      " << njh::colorBool(aln.IsMateReverseStrand()) << std::endl;
 	out << indent << "aln.InsertSize:                 " << aln.InsertSize << std::endl << std::endl;
 

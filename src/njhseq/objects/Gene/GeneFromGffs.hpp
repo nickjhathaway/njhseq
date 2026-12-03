@@ -43,6 +43,27 @@ public:
 			bool oneBased) const;
 
 	std::vector<Bed6RecordCore> writeOutGeneInfo(TwoBit::TwoBitFile & tReader, const OutOptions & outPrefix) const;
+
+	/**@brief A transcript's location including the UTRs, the extra field is the gene's meta (TranscriptID, ID, feature, description, Name)
+	 *
+	 * @param transcript one of mRNAs_
+	 * @return the bed record written to <outPrefix>_<TranscriptID>_withUTR.bed by writeOutGeneInfo()
+	 */
+	Bed6RecordCore genTranscriptBedRecord(const GFFCore & transcript) const;
+
+	/**@brief A transcript's coding region, from the start of its first CDS to the end of its last, named <coords>_<TranscriptID>
+	 *
+	 * @param transcript one of mRNAs_
+	 * @return the bed record written to <outPrefix>_<TranscriptID>.bed by writeOutGeneInfo()
+	 */
+	Bed6RecordCore genTranscriptCodingBedRecord(const GFFCore & transcript) const;
+
+	/**@brief Write only the coding region bed of each transcript, <outPrefix>_<TranscriptID>.bed, the same file writeOutGeneInfo() writes
+	 *
+	 * @param outPrefix the output prefix
+	 * @return the coding region of each transcript
+	 */
+	std::vector<Bed6RecordCore> writeOutTranscriptCodingBeds(const OutOptions & outPrefix) const;
 	void writeGffRecords(std::ostream & out) const;
 
 	static std::unordered_map<std::string, std::shared_ptr<GeneFromGffs>> getGenesFromGffForIds(const bfs::path & gffFnp, const std::set<std::string> & ids);

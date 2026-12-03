@@ -19,7 +19,7 @@
 // along with njhseq.  If not, see <http://www.gnu.org/licenses/>.
 //
 #include "njhseq/alignment.h"
-#include "njhseq/BamToolsUtils.h"
+#include "njhseq/BamUtils.h"
 #include "njhseq/helpers.h"
 #include "njhseq/concurrency.h"
 #include "njhseq/objects.h"

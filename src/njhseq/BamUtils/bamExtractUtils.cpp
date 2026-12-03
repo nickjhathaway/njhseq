@@ -23,8 +23,8 @@
 // along with njhseq.  If not, see <http://www.gnu.org/licenses/>.
 //
 #include "bamExtractUtils.hpp"
-#include "njhseq/BamToolsUtils/BamAlnsCache.hpp"
-#include "njhseq/BamToolsUtils/BamAlnsCacheWithRegion.hpp"
+#include "njhseq/BamUtils/BamAlnsCache.hpp"
+#include "njhseq/BamUtils/BamAlnsCacheWithRegion.hpp"
 #include "njhseq/IO/SeqIO.h"
 #include "njhseq/objects/BioDataObject/BioRecordsUtils/BedUtility.hpp"
 #include "njhseq/readVectorManipulation/readVectorHelpers/readVecTrimmer.hpp"
@@ -1588,16 +1588,14 @@ BamExtractor::ExtractedFilesOpts BamExtractor::extractReadsFromBamWriteAsSingles
 		if(bAln.IsMapped()){
 			++ret.unpaiedReads_;
 			if(referenceOrientation){
-				mappedSinglesWriter.openWrite(seqInfo(bAln.Name, bAln.QueryBases, bAln.Qualities,
-						SangerQualOffset));
+				mappedSinglesWriter.openWrite(bamAlnToSeqInfo(bAln, true));
 			}else{
 				mappedSinglesWriter.openWrite(bamAlnToSeqInfo(bAln));
 			}
 		}else{
 			++ret.unpairedUnMapped_;
 			if(referenceOrientation){
-				unmappedSinglesWriter.openWrite(seqInfo(bAln.Name, bAln.QueryBases, bAln.Qualities,
-						SangerQualOffset));
+				unmappedSinglesWriter.openWrite(bamAlnToSeqInfo(bAln, true));
 			}else{
 				unmappedSinglesWriter.openWrite(bamAlnToSeqInfo(bAln));
 			}
@@ -2312,8 +2310,7 @@ BamExtractor::ExtractedFilesOpts BamExtractor::extractReadsFromBamToSameOrientat
 				}else{
 					++ret.unpaiedReads_;
 					mappedSinglesWriter.openWrite(
-							seqInfo(bAln.Name, bAln.QueryBases, bAln.Qualities,
-									SangerQualOffset));
+							bamAlnToSeqInfo(bAln, true));
 					bWriter.SaveAlignment(bAln);
 				}
 			}
@@ -2380,8 +2377,8 @@ BamExtractor::ExtractedFilesOpts BamExtractor::extractReadsFromBamToSameOrientat
 										false));
 					}
 				} else {
-					seqInfo bAlnSeq(bAln.Name, bAln.QueryBases, bAln.Qualities, SangerQualOffset);
-					seqInfo searchSeq(search->Name, search->QueryBases, search->Qualities, SangerQualOffset);
+					seqInfo bAlnSeq = bamAlnToSeqInfo(bAln, true);
+					seqInfo searchSeq = bamAlnToSeqInfo(*search, true);
 					if (balnIsMapped && searchIsMapped) {
 						//see if they passed
 						if(!balnPassSoftClipTest || ! searchPassSoftClipTest){
@@ -2617,8 +2614,7 @@ BamExtractor::ExtractedFilesOpts BamExtractor::extractReadsFromBamToSameOrientat
 				}else{
 					++ret.unpaiedReads_;
 					mappedSinglesWriter.openWrite(
-							seqInfo(search->Name, search->QueryBases, search->Qualities,
-									SangerQualOffset));
+							bamAlnToSeqInfo(*search, true));
 					bWriter.SaveAlignment(*search);
 				}
 			}
@@ -2718,8 +2714,7 @@ BamExtractor::ExtractedFilesOpts BamExtractor::extractReadsFromBamWrite(
 				++ret.unpaiedReads_;
 				if (referenceOrientation) {
 					mappedSinglesWriter.openWrite(
-							seqInfo(bAln.Name, bAln.QueryBases, bAln.Qualities,
-									SangerQualOffset));
+							bamAlnToSeqInfo(bAln, true));
 				} else {
 					mappedSinglesWriter.openWrite(bamAlnToSeqInfo(bAln));
 				}
@@ -2747,10 +2742,8 @@ BamExtractor::ExtractedFilesOpts BamExtractor::extractReadsFromBamWrite(
 				} else {
 
 					if(referenceOrientation){
-						seqInfo bAlnSeq(bAln.Name, bAln.QueryBases, bAln.Qualities,
-								SangerQualOffset);
-						seqInfo searchSeq(search->Name, search->QueryBases,
-								search->Qualities, SangerQualOffset);
+						seqInfo bAlnSeq = bamAlnToSeqInfo(bAln, true);
+						seqInfo searchSeq = bamAlnToSeqInfo(*search, true);
 
 						if (bAln.IsMapped() && search->IsMapped()) {
 							//test for concordant
@@ -2879,8 +2872,7 @@ BamExtractor::ExtractedFilesOpts BamExtractor::extractReadsFromBamWrite(
 					mappedSinglesWriter.openWrite(bamAlnToSeqInfo(*search));
 				} else {
 					mappedSinglesWriter.openWrite(
-							seqInfo(search->Name, search->QueryBases, search->Qualities,
-									SangerQualOffset));
+							bamAlnToSeqInfo(*search, true));
 				}
 			}
 			alnCache.remove(name);
@@ -3495,8 +3487,7 @@ BamExtractor::ExtractedFilesOpts BamExtractor::extractReadsWtihCrossRegionMappin
 				if (originalOrientation) {
 					writer.openWrite(bamAlnToSeqInfo(bAln));
 				} else {
-					seqInfo bAlnSeq(bAln.Name, bAln.QueryBases, bAln.Qualities,
-							SangerQualOffset);
+					seqInfo bAlnSeq = bamAlnToSeqInfo(bAln, true);
 					if (region.reverseSrand_) {
 						bAlnSeq.reverseComplementRead(false, true);
 					}

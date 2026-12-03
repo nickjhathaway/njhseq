@@ -1908,6 +1908,10 @@ std::map<std::string, std::string> TranslatorByAlignment::TranslatorByAlignmentR
 
 void TranslatorByAlignment::TranslatorByAlignmentResult::writeOutAATypedInfo(const OutOptions &outOpts) const {
 	OutputStream typedOut(outOpts);
+	writeOutAATypedInfo(typedOut);
+}
+
+void TranslatorByAlignment::TranslatorByAlignmentResult::writeOutAATypedInfo(std::ostream & typedOut) const {
 	typedOut << "name\tfullTyped\tknownTyped\tvariantTyped" << std::endl;
 	auto fullTyped = genAATypedStr();
 	auto knownTyped = genAATypedStrOnlyKnowns();
@@ -2442,7 +2446,11 @@ TranslatorByAlignment::RunSetUp TranslatorByAlignment::setUpGenesForRun(const st
 									VariantsInfo{Bed3RecordCore(transcriptInfo.first, 0, transcriptInfo.second->protein_.seq_.size()), transcriptInfo.second->protein_});
 		}
 		if(pars_.keepTemporaryFiles_ || pars_.writeOutGeneInfos_){
-			gene.second->writeOutGeneInfo(tReader, outOpts);
+			if(pars_.lowWrite_){
+				gene.second->writeOutTranscriptCodingBeds(outOpts);
+			}else{
+				gene.second->writeOutGeneInfo(tReader, outOpts);
+			}
 		}
 	}
 	return setUp;

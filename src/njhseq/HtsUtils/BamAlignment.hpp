@@ -36,6 +36,7 @@
 //
 
 #include <cstdint>
+#include <limits>
 #include <string>
 #include <vector>
 #include <type_traits>
@@ -63,10 +64,10 @@ struct CigarOp {
  */
 struct RefData {
 	std::string RefName;  //!< reference name
-	int32_t RefLength = 0;  //!< reference length
+	uint32_t RefLength = 0;  //!< reference length
 
 	RefData() = default;
-	RefData(const std::string & name, int32_t length) :
+	RefData(const std::string & name, uint32_t length) :
 			RefName(name), RefLength(length) {
 	}
 };
@@ -78,20 +79,38 @@ typedef std::vector<RefData> RefVector;
  */
 class BamAlignment {
 public:
+	/**@brief RefID and MateRefID of a record with no reference (stored as -1 in the file)
+	 *
+	 * BAM stores the reference index and position as int32_t with -1 for "none" (SAMv1 4.2); every
+	 * real value is non-negative and below 2^31, so they are kept here as uint32_t with the maximum
+	 * as "none", which lets them be compared with sizes and lengths without sign conversions
+	 */
+	static constexpr uint32_t NoRefID = std::numeric_limits<uint32_t>::max();
+	/**@brief Position and MatePosition of a record with no position (stored as -1 in the file)
+	 */
+	static constexpr uint32_t NoPosition = std::numeric_limits<uint32_t>::max();
+	/**@brief The value as the file stores it: -1 for NoRefID/NoPosition, otherwise the value itself
+	 *
+	 * For writing RefID/Position/MateRefID/MatePosition out where -1 was written before
+	 */
+	static int64_t asFileValue(uint32_t value) {
+		return std::numeric_limits<uint32_t>::max() == value ? -1 : static_cast<int64_t>(value);
+	}
+
 	std::string Name;          //!< read name
 	int32_t Length = 0;        //!< length of the query sequence (0 when the record has no sequence)
 	std::string QueryBases;    //!< sequence as stored (reverse complemented for reverse strand alignments); empty when not stored
 	std::string AlignedBases;  //!< QueryBases laid out along the reference by the CIGAR: '-' deletions, '*' padding, 'N' skips, soft clips dropped
-	std::string Qualities;     //!< phred+33 qualities; Length 0xFF chars when the record has no qualities (as BamTools does)
+	std::vector<uint8_t> Qualities;  //!< raw phred scores as the file stores them (no +33 offset); empty when the record has no qualities (0xFF in the file)
 	std::string TagData;       //!< raw BAM auxiliary data
-	int32_t RefID = -1;        //!< reference index, -1 when unplaced
-	int32_t Position = -1;     //!< 0-based leftmost position, -1 when unplaced
+	uint32_t RefID = NoRefID;        //!< reference index, NoRefID when unplaced
+	uint32_t Position = NoPosition;  //!< 0-based leftmost position, NoPosition when unplaced
 	uint16_t Bin = 0;          //!< BAI bin
 	uint16_t MapQuality = 0;   //!< mapping quality
 	uint32_t AlignmentFlag = 0;  //!< SAM flag
 	std::vector<CigarOp> CigarData;  //!< CIGAR operations
-	int32_t MateRefID = -1;    //!< mate's reference index
-	int32_t MatePosition = -1; //!< mate's 0-based position
+	uint32_t MateRefID = NoRefID;    //!< mate's reference index, NoRefID when none
+	uint32_t MatePosition = NoPosition; //!< mate's 0-based position, NoPosition when none
 	int32_t InsertSize = 0;    //!< template length (TLEN)
 	std::string Filename;      //!< file the record was read from
 
@@ -121,10 +140,12 @@ public:
 	 * record with no CIGAR (e.g. an unmapped read) gives Position itself, where htslib's
 	 * bam_endpos() would give Position + 1.
 	 *
+	 * NoPosition when Position is NoPosition.
+	 *
 	 * @param usePadded also count insertions
 	 * @param closedInterval return the last base's position (end - 1) instead
 	 */
-	int32_t GetEndPosition(bool usePadded = false, bool closedInterval = false) const;
+	uint32_t GetEndPosition(bool usePadded = false, bool closedInterval = false) const;
 
 	/**@brief The names of the record's tags, in file order
 	 *
@@ -176,6 +197,13 @@ public:
 	 * @return false if the record doesn't have it
 	 */
 	bool RemoveTag(const std::string & tag);
+
+	/**@brief Whether the record has per-base qualities (Qualities is filled and matches QueryBases)
+	 */
+	bool HasQualities() const;
+	/**@brief The qualities as text, each score plus offset (33 gives FASTQ text); empty when there are none
+	 */
+	std::string GetQualitiesString(uint8_t offset = 33) const;
 
 	/**@brief Fill AlignedBases from QueryBases and CigarData, as BamTools does
 	 * @return false if the CIGAR has an invalid operation

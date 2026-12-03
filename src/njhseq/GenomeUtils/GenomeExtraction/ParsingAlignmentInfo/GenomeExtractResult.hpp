@@ -24,7 +24,7 @@
 // along with njhseq.  If not, see <http://www.gnu.org/licenses/>.
 //
 #include "njhseq/GenomeUtils/GenomeExtraction/ParsingAlignmentInfo/AlignmentResults.hpp"
-#include "njhseq/BamToolsUtils/ReAlignedSeq.hpp"
+#include "njhseq/BamUtils/ReAlignedSeq.hpp"
 
 namespace njhseq {
 

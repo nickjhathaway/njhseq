@@ -34,9 +34,9 @@ namespace {
 std::vector<uint8_t> qualsFromBam(const BamAlignment & bAln, uint32_t start, uint32_t len) {
 	std::vector<uint8_t> ret;
 	ret.reserve(len);
-	bool hasQuals = bAln.Qualities.size() == bAln.QueryBases.size();
+	const bool hasQuals = bAln.HasQualities();
 	for (uint32_t pos = start; pos < start + len; ++pos) {
-		ret.emplace_back(hasQuals ? static_cast<uint8_t>(bAln.Qualities[pos] - SangerQualOffset) : 40);
+		ret.emplace_back(hasQuals ? bAln.Qualities[pos] : 40);
 	}
 	return ret;
 }

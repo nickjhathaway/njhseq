@@ -363,6 +363,54 @@ std::unordered_map<std::string, std::vector<Bed6RecordCore>> GeneFromGffs::getIn
 	return ret;
 }
 
+Bed6RecordCore GeneFromGffs::genTranscriptBedRecord(const GFFCore & transcript) const {
+	auto transcriptBedRecord = GenomicRegion(transcript).genBedRecordCore();
+	MetaDataInName transcriptMeta;
+	transcriptMeta.addMeta("TranscriptID", transcript.getAttr("ID"));
+	transcriptMeta.addMeta("ID", gene_->getAttr("ID"));
+	transcriptMeta.addMeta("feature", gene_->type_);
+	transcriptMeta.addMeta("description", getOneGeneDetailedName());
+	if (gene_->hasAttr("Name")) {
+		transcriptMeta.addMeta("Name", gene_->getAttr("Name"));
+	}
+	transcriptBedRecord.extraFields_.emplace_back(transcriptMeta.createMetaName());
+	return transcriptBedRecord;
+}
+
+Bed6RecordCore GeneFromGffs::genTranscriptCodingBedRecord(const GFFCore & transcript) const {
+	uint32_t minCD = std::numeric_limits<uint32_t>::max();
+	uint32_t maxCD = 0;
+	for (const auto& cd: CDS_.at(transcript.getIDAttr())) {
+		auto cdBedRec = GenomicRegion(*cd).genBedRecordCore();
+		if (cdBedRec.chromStart_ < minCD) {
+			minCD = cdBedRec.chromStart_;
+		}
+		if (cdBedRec.chromEnd_ > maxCD) {
+			maxCD = cdBedRec.chromEnd_;
+		}
+	}
+	auto transcriptBedRecordJustCoding = genTranscriptBedRecord(transcript);
+	transcriptBedRecordJustCoding.chromStart_ = minCD;
+	transcriptBedRecordJustCoding.chromEnd_ = maxCD;
+	transcriptBedRecordJustCoding.score_ = maxCD - minCD;
+	transcriptBedRecordJustCoding.name_ = njh::pasteAsStr(transcriptBedRecordJustCoding.genUIDFromCoords(), "_",
+	                                                      transcript.getAttr("ID"));
+	return transcriptBedRecordJustCoding;
+}
+
+std::vector<Bed6RecordCore> GeneFromGffs::writeOutTranscriptCodingBeds(const OutOptions & outPrefix) const {
+	std::vector<Bed6RecordCore> ret;
+	for (const auto & transcript : mRNAs_) {
+		auto transcriptJustCodingBedOpts = OutOptions(
+			bfs::path(outPrefix.outFilename_.string() + "_" + transcript->getAttr("ID") + ".bed"));
+		transcriptJustCodingBedOpts.transferOverwriteOpts(outPrefix);
+		OutputStream transcriptJustCodingBedOut(transcriptJustCodingBedOpts);
+		ret.emplace_back(genTranscriptCodingBedRecord(*transcript));
+		transcriptJustCodingBedOut << ret.back().toDelimStrWithExtra() << std::endl;
+	}
+	return ret;
+}
+
 std::vector<Bed6RecordCore> GeneFromGffs::writeOutGeneInfo(TwoBit::TwoBitFile & tReader, const OutOptions & outPrefix) const{
 	std::vector<Bed6RecordCore> ret;
 	auto gsInfos = generateGeneSeqInfo(tReader, false);
@@ -402,18 +450,7 @@ std::vector<Bed6RecordCore> GeneFromGffs::writeOutGeneInfo(TwoBit::TwoBitFile & 
 
 		// transcript
 		OutputStream transcriptBedOut(transcriptBedOpts);
-		auto transcriptBedRecord = GenomicRegion(*transcript).genBedRecordCore();
-		MetaDataInName transcriptMeta;
-		transcriptMeta.addMeta("TranscriptID", transcript->getAttr("ID"));
-		transcriptMeta.addMeta("ID", gene_->getAttr("ID"));
-		transcriptMeta.addMeta("feature", gene_->type_);
-		transcriptMeta.addMeta("description", getOneGeneDetailedName());
-		if (gene_->hasAttr("Name")) {
-			transcriptMeta.addMeta("Name", gene_->getAttr("Name"));
-		}
-
-		transcriptBedRecord.extraFields_.emplace_back(transcriptMeta.createMetaName());
-		transcriptBedOut << transcriptBedRecord.toDelimStrWithExtra() << std::endl;
+		transcriptBedOut << genTranscriptBedRecord(*transcript).toDelimStrWithExtra() << std::endl;
 
 		//exon and introns
 		exonIntronPositions[transcript->getIDAttr()].outPutContents(tableOpts);
@@ -427,23 +464,7 @@ std::vector<Bed6RecordCore> GeneFromGffs::writeOutGeneInfo(TwoBit::TwoBitFile & 
 		//get just the coding region of the transcript, which will be the transcript but just start and end
 		//modified to be the min start of the CDs_ and the max end of the CDS_
 		OutputStream transcriptJustCodingBedOut(transcriptJustCodingBedOpts);
-		uint32_t minCD = std::numeric_limits<uint32_t>::max();
-		uint32_t maxCD = 0;
-		for (const auto& cd: CDS_.at(transcript->getIDAttr())) {
-			auto cdBedRec = GenomicRegion(*cd).genBedRecordCore();
-			if (cdBedRec.chromStart_ < minCD) {
-				minCD = cdBedRec.chromStart_;
-			}
-			if (cdBedRec.chromEnd_ > maxCD) {
-				maxCD = cdBedRec.chromEnd_;
-			}
-		}
-		auto transcriptBedRecordJustCoding = transcriptBedRecord;
-		transcriptBedRecordJustCoding.chromStart_ = minCD;
-		transcriptBedRecordJustCoding.chromEnd_ = maxCD;
-		transcriptBedRecordJustCoding.score_ = maxCD - minCD;
-		transcriptBedRecordJustCoding.name_ = njh::pasteAsStr(transcriptBedRecordJustCoding.genUIDFromCoords(), "_",
-		                                                      transcript->getAttr("ID"));
+		const auto transcriptBedRecordJustCoding = genTranscriptCodingBedRecord(*transcript);
 		transcriptJustCodingBedOut << transcriptBedRecordJustCoding.toDelimStrWithExtra() << std::endl;
 		ret.emplace_back(transcriptBedRecordJustCoding);
 		if (exonIntronBeds[transcript->getIDAttr()].size() > 1) {

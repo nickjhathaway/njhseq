@@ -8,7 +8,7 @@
  */
 
 
-#include "njhseq/BamToolsUtils/BamToolsUtils.hpp"
+#include "njhseq/BamUtils/BamUtils.hpp"
 #include "njhseq/alignment/aligner.h"
 #include "njhseq/objects/BioDataObject/BLASTHitTabular.hpp"
 

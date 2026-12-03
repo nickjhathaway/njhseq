@@ -6,6 +6,10 @@
 
 #include "htsTestUtils.hpp"
 
+#include <htslib/sam.h>
+
+#include "njhseq/BamUtils.h"
+
 using namespace htsTest;
 
 namespace {
@@ -37,7 +41,9 @@ TEST_CASE("njhseq::BamReader fills every field the way BamTools does", "[hts][Ba
 	REQUIRE(span90.Length == 30);
 	REQUIRE(span90.QueryBases == bases(30));
 	REQUIRE(span90.AlignedBases == bases(30));
-	REQUIRE(span90.Qualities == quals(30));
+	REQUIRE(span90.GetQualitiesString() == quals(30));
+	REQUIRE(span90.HasQualities());
+	REQUIRE(span90.Qualities.front() == static_cast<uint8_t>('#' - 33));  // raw score, no +33
 	REQUIRE(span90.MapQuality == 60);
 	REQUIRE(span90.GetEndPosition() == 120);
 	REQUIRE(span90.GetEndPosition(false, true) == 119);
@@ -79,10 +85,12 @@ TEST_CASE("njhseq::BamReader fills every field the way BamTools does", "[hts][Ba
 	REQUIRE(supp.GetTag("SA", sa));
 	REQUIRE(sa == "chr2,50,+,5S10M,60,0;");
 
-	// sequence but no qualities: BamTools keeps 0xFF bytes
+	// sequence but no qualities (0xFF in the file): an empty Qualities, where BamTools kept the 0xFF bytes
 	const auto & noqual = byName(alns, "noqual");
 	REQUIRE(noqual.QueryBases == bases(8));
-	REQUIRE(noqual.Qualities == std::string(8, static_cast<char>(0xFF)));
+	REQUIRE(noqual.Qualities.empty());
+	REQUIRE_FALSE(noqual.HasQualities());
+	REQUIRE(noqual.GetQualitiesString().empty());
 
 	// unmapped but placed: no CIGAR, so its end is its start (htslib's bam_endpos would say start + 1)
 	const auto & placed = byName(alns, "placedUnmapped");
@@ -110,8 +118,8 @@ TEST_CASE("njhseq::BamReader fills every field the way BamTools does", "[hts][Ba
 	REQUIRE(chr2read.Position == 50);
 
 	const auto & unmapped = byName(alns, "unmapped");
-	REQUIRE(unmapped.RefID == -1);
-	REQUIRE(unmapped.Position == -1);
+	REQUIRE(unmapped.RefID == njhseq::BamAlignment::NoRefID);
+	REQUIRE(unmapped.Position == njhseq::BamAlignment::NoPosition);
 	REQUIRE_FALSE(unmapped.IsMapped());
 	REQUIRE(unmapped.QueryBases == bases(5));
 }
@@ -129,7 +137,7 @@ TEST_CASE("njhseq::BamReader reads the references and header", "[hts][BamReader]
 	REQUIRE(refs[1].RefLength == 500);
 	REQUIRE(reader.GetReferenceCount() == 2);
 	REQUIRE(reader.GetReferenceID("chr2") == 1);
-	REQUIRE(reader.GetReferenceID("chrMissing") == -1);
+	REQUIRE(reader.GetReferenceID("chrMissing") == njhseq::BamAlignment::NoRefID);
 	REQUIRE(reader.GetHeaderText().find("@RG\tID:rg1\tSM:sample1") != std::string::npos);
 	REQUIRE(reader.GetHeader().ReadGroups.size() == 1);
 }
@@ -233,6 +241,87 @@ TEST_CASE("njhseq::BamWriter writes back every record and field unchanged", "[ht
 	for (size_t pos = 0; pos < original.size(); ++pos) {
 		requireSameRecord(original[pos], rewritten[pos]);
 	}
+}
+
+TEST_CASE("njhseq::BamAlignment keeps unplaced references and positions as NoRefID/NoPosition, written as -1", "[hts][BamAlignment][BamWriter]") {
+	TempDir tmp;
+	const auto bamFnp = writeExampleBam(tmp.dir_);
+	const auto alns = readAllHts(bamFnp);
+	const auto & unmapped = byName(alns, "unmapped");
+	REQUIRE(unmapped.RefID == njhseq::BamAlignment::NoRefID);
+	REQUIRE(unmapped.Position == njhseq::BamAlignment::NoPosition);
+	REQUIRE(unmapped.MateRefID == njhseq::BamAlignment::NoRefID);
+	REQUIRE(unmapped.MatePosition == njhseq::BamAlignment::NoPosition);
+	REQUIRE(unmapped.GetEndPosition() == njhseq::BamAlignment::NoPosition);
+	REQUIRE(unmapped.GetEndPosition(false, true) == njhseq::BamAlignment::NoPosition);
+	REQUIRE(njhseq::BamAlignment::asFileValue(unmapped.RefID) == -1);
+	REQUIRE(njhseq::BamAlignment::asFileValue(unmapped.Position) == -1);
+	REQUIRE(njhseq::BamAlignment::asFileValue(50) == 50);
+
+	// the writer turns them back into -1 in the file
+	const auto outFnp = tmp.dir_ / "rewritten.bam";
+	rewriteWithHts(bamFnp, outFnp);
+	htsFile * fp = sam_open(outFnp.string().c_str(), "r");
+	REQUIRE(nullptr != fp);
+	sam_hdr_t * hdr = sam_hdr_read(fp);
+	bam1_t * b = bam_init1();
+	bool found = false;
+	while (sam_read1(fp, hdr, b) >= 0) {
+		if (std::string(bam_get_qname(b)) == "unmapped") {
+			found = true;
+			REQUIRE(b->core.tid == -1);
+			REQUIRE(b->core.pos == -1);
+			REQUIRE(b->core.mtid == -1);
+			REQUIRE(b->core.mpos == -1);
+		}
+	}
+	bam_destroy1(b);
+	sam_hdr_destroy(hdr);
+	hts_close(fp);
+	REQUIRE(found);
+}
+
+TEST_CASE("njhseq::BamWriter writes missing qualities back as 0xFF and keeps raw scores", "[hts][BamWriter]") {
+	TempDir tmp;
+	const auto bamFnp = writeExampleBam(tmp.dir_);
+	const auto outFnp = tmp.dir_ / "rewritten.bam";
+	rewriteWithHts(bamFnp, outFnp);
+	htsFile * fp = sam_open(outFnp.string().c_str(), "r");
+	REQUIRE(nullptr != fp);
+	sam_hdr_t * hdr = sam_hdr_read(fp);
+	bam1_t * b = bam_init1();
+	uint32_t checked = 0;
+	while (sam_read1(fp, hdr, b) >= 0) {
+		const std::string name = bam_get_qname(b);
+		if ("noqual" == name) {
+			++checked;
+			for (int32_t pos = 0; pos < b->core.l_qseq; ++pos) {
+				REQUIRE(bam_get_qual(b)[pos] == 0xFF);
+			}
+		} else if ("span90" == name) {
+			++checked;
+			const auto expected = quals(30);
+			for (int32_t pos = 0; pos < b->core.l_qseq; ++pos) {
+				REQUIRE(bam_get_qual(b)[pos] == static_cast<uint8_t>(expected[pos] - 33));
+			}
+		}
+	}
+	bam_destroy1(b);
+	sam_hdr_destroy(hdr);
+	hts_close(fp);
+	REQUIRE(checked == 2);
+}
+
+TEST_CASE("njhseq::bamAlnToSeqInfo uses the raw scores and gives 40 when there are none", "[hts][BamAlignment]") {
+	TempDir tmp;
+	const auto alns = readAllHts(writeExampleBam(tmp.dir_));
+	const auto span90 = njhseq::bamAlnToSeqInfo(byName(alns, "span90"), true);
+	REQUIRE(span90.seq_ == bases(30));
+	REQUIRE(span90.qual_ == byName(alns, "span90").Qualities);
+	REQUIRE(span90.getFastqQualString(33) == quals(30));
+	const auto noqual = njhseq::bamAlnToSeqInfo(byName(alns, "noqual"), true);
+	REQUIRE(noqual.seq_ == bases(8));
+	REQUIRE(noqual.qual_ == std::vector<uint8_t>(8, 40));
 }
 
 TEST_CASE("njhseq::BamWriter writes changed records and SAM text", "[hts][BamWriter]") {

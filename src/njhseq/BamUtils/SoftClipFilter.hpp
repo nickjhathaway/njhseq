@@ -24,7 +24,7 @@
 // You should have received a copy of the GNU General Public License
 // along with njhseq.  If not, see <http://www.gnu.org/licenses/>.
 //
-#include "njhseq/BamToolsUtils/BamToolsUtils.hpp"
+#include "njhseq/BamUtils/BamUtils.hpp"
 #include "njhseq/objects/BioDataObject/GenomicRegion.hpp"
 #include "njhseq/objects/seqObjects/BaseObjects/seqInfo.hpp"
 

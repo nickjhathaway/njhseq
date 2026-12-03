@@ -9,7 +9,7 @@
 
 #include "GenomicAminoAcidPositionTyper.hpp"
 #include "njhseq/GenomeUtils/GenomeExtraction/ParsingAlignmentInfo.h"
-#include "njhseq/BamToolsUtils.h"
+#include "njhseq/BamUtils.h"
 
 
 namespace njhseq {

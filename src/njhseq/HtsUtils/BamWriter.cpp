@@ -62,7 +62,6 @@ struct BamWriter::Impl {
 	uint32_t numThreads = 0;
 	std::string refFasta;
 	std::vector<uint32_t> cigarBuf;
-	std::string qualBuf;
 
 	void close() {
 		if (nullptr != b) {
@@ -167,16 +166,14 @@ bool BamWriter::SaveAlignment(const BamAlignment & aln) {
 	}
 	const char * qual = nullptr;
 	const size_t seqLen = aln.QueryBases.size();
-	if (seqLen > 0 && aln.Qualities.size() == seqLen && static_cast<char>(0xFF) != aln.Qualities.front()) {
-		impl_->qualBuf.resize(seqLen);
-		for (size_t pos = 0; pos < seqLen; ++pos) {
-			impl_->qualBuf[pos] = static_cast<char>(aln.Qualities[pos] - 33);
-		}
-		qual = impl_->qualBuf.data();
+	// no qualities (empty) is passed as nullptr, which htslib stores as 0xFF
+	if (seqLen > 0 && aln.Qualities.size() == seqLen) {
+		qual = reinterpret_cast<const char *>(aln.Qualities.data());
 	}
 	const int ret = bam_set1(impl_->b, aln.Name.size(), aln.Name.c_str(), static_cast<uint16_t>(aln.AlignmentFlag),
-			aln.RefID, aln.Position, static_cast<uint8_t>(aln.MapQuality), cigar.size(), cigar.empty() ? nullptr : cigar.data(),
-			aln.MateRefID, aln.MatePosition, aln.InsertSize, seqLen, seqLen > 0 ? aln.QueryBases.c_str() : nullptr, qual,
+			static_cast<int32_t>(BamAlignment::asFileValue(aln.RefID)), BamAlignment::asFileValue(aln.Position),
+			static_cast<uint8_t>(aln.MapQuality), cigar.size(), cigar.empty() ? nullptr : cigar.data(),
+			static_cast<int32_t>(BamAlignment::asFileValue(aln.MateRefID)), BamAlignment::asFileValue(aln.MatePosition), aln.InsertSize, seqLen, seqLen > 0 ? aln.QueryBases.c_str() : nullptr, qual,
 			aln.TagData.size());
 	if (ret < 0) {
 		impl_->error = "could not build the record for " + aln.Name;

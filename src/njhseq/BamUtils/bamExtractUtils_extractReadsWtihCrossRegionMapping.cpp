@@ -4,8 +4,8 @@
 
 
 #include "bamExtractUtils.hpp"
-#include "njhseq/BamToolsUtils/BamAlnsCache.hpp"
-#include "njhseq/BamToolsUtils/BamAlnsCacheWithRegion.hpp"
+#include "njhseq/BamUtils/BamAlnsCache.hpp"
+#include "njhseq/BamUtils/BamAlnsCacheWithRegion.hpp"
 #include "njhseq/IO/SeqIO.h"
 #include "njhseq/objects/BioDataObject/BioRecordsUtils/BedUtility.hpp"
 #include "njhseq/readVectorManipulation/readVectorHelpers/readVecTrimmer.hpp"
@@ -63,23 +63,17 @@ void BamExtractor::buildStrandBiasKmerCorrectionPasses(BamReader & bReader,
 			if (!StrandBiasKmerCorrector::alnEligible(bAln) || bAln.QueryBases.size() < sbPars.kLen_) {
 				continue;
 			}
-			if (bAln.Qualities.size() != bAln.QueryBases.size()) {
+			if (!bAln.HasQualities()) {
 				continue; //no usable per-base qualities
 			}
 			StrandBiasKmerCorrector::BufferedRead rd;
 			rd.reverseStrand_ = StrandBiasKmerCorrector::alnSeqStrandIsReverse(bAln);
 			if (StrandBiasKmerCorrector::alnIsPlusOriented(bAln)) {
 				rd.seq_ = bAln.QueryBases;
-				rd.quals_.reserve(bAln.Qualities.size());
-				for (const auto c : bAln.Qualities) {
-					rd.quals_.emplace_back(static_cast<uint8_t>(c - SangerQualOffset));
-				}
+				rd.quals_ = bAln.Qualities;
 			} else {
 				rd.seq_ = seqUtil::reverseComplement(bAln.QueryBases, "DNA");
-				rd.quals_.reserve(bAln.Qualities.size());
-				for (auto it = bAln.Qualities.rbegin(); it != bAln.Qualities.rend(); ++it) {
-					rd.quals_.emplace_back(static_cast<uint8_t>(*it - SangerQualOffset));
-				}
+				rd.quals_.assign(bAln.Qualities.rbegin(), bAln.Qualities.rend());
 			}
 			buffer.emplace_back(std::move(rd));
 		}
@@ -293,8 +287,7 @@ BamExtractor::ExtractedFilesOpts BamExtractor::extractReadsWtihCrossRegionMappin
 //			}
 			writer.openWrite(outSeq);
 		} else {
-			seqInfo outSeq(bAln.Name, bAln.QueryBases, bAln.Qualities,
-					SangerQualOffset);
+			seqInfo outSeq = bamAlnToSeqInfo(bAln, true);
 			//put in the orientation of the output region
 //			bool revComp = bAln.IsReverseStrand();
 //			if(extractPars.fivePrimeTrim_ > 0 && len(outSeq) > extractPars.fivePrimeTrim_){
@@ -329,7 +322,7 @@ BamExtractor::ExtractedFilesOpts BamExtractor::extractReadsWtihCrossRegionMappin
 		if (extractPars.originalOrientation_) {
 			writer.openWrite(bamAlnToSeqInfo(bAln));
 		} else {
-			seqInfo outSeq(bAln.Name, bAln.QueryBases, bAln.Qualities, SangerQualOffset);
+			seqInfo outSeq = bamAlnToSeqInfo(bAln, true);
 
 			if((len(outSeq) > region.getLen() || region.getLen() < 150 || extractPars.trimToRegion_) ){
 				outSeq = trimAlnSeqToRegion(bAln, region, refData, keepClipWhenTrimming);
@@ -800,9 +793,9 @@ BamExtractor::ExtractedFilesOpts BamExtractor::extractReadsWtihCrossRegionMappin
 					// std::cout << "search->QueryBases.size(): " << search->QueryBases.size() << std::endl;
 
 
-					seqInfo bAlnSeq(bAln.Name, bAln.QueryBases, bAln.Qualities, SangerQualOffset);
+					seqInfo bAlnSeq = bamAlnToSeqInfo(bAln, true);
 
-					seqInfo searchSeq(search->Name, search->QueryBases, search->Qualities, SangerQualOffset);
+					seqInfo searchSeq = bamAlnToSeqInfo(*search, true);
 
 					if (bAln.IsMapped()) {
 						bAlnIn = region.getPercInRegion(bAln, refData) >= extractPars.percInRegion_;
@@ -1130,8 +1123,7 @@ BamExtractor::ExtractedFilesOpts BamExtractor::extractReadsWtihCrossRegionMappin
 							if (extractPars.originalOrientation_) {
 								writer.openWrite(bamAlnToSeqInfo(bAln));
 							} else {
-								seqInfo outSeq(bAln.Name, bAln.QueryBases, bAln.Qualities,
-										SangerQualOffset);
+								seqInfo outSeq = bamAlnToSeqInfo(bAln, true);
 
 								if((len(outSeq) > region.getLen() || region.getLen() < 150|| extractPars.trimToRegion_) ){
 									outSeq = trimAlnSeqToRegion(bAln, region, refData, keepClipWhenTrimming);
@@ -1185,7 +1177,7 @@ BamExtractor::ExtractedFilesOpts BamExtractor::extractReadsWtihCrossRegionMappin
 					if (search->IsMateMapped()) {
 						bool pass = true;
 						if (extractPars.filterOffLowEntropyOrphansRecruits_) {
-							seqInfo searchSeq(search->Name, search->QueryBases, search->Qualities, SangerQualOffset);
+							seqInfo searchSeq = bamAlnToSeqInfo(*search, true);
 							kmerInfo kInfo(searchSeq.seq_, extractPars.entropyKlen_, false);
 							if (kInfo.computeKmerEntropy() < extractPars.filterOffLowEntropyOrphansRecruitsCutOff_) {
 								pass = false;
@@ -1219,7 +1211,7 @@ BamExtractor::ExtractedFilesOpts BamExtractor::extractReadsWtihCrossRegionMappin
 							auto search = alnCache.get(bAln.Name);
 							if (bAln.IsFirstMate() != search->IsFirstMate()) {
 								bool pass = true;
-								auto balnSeq = seqInfo(bAln.Name, bAln.QueryBases, bAln.Qualities, SangerQualOffset);
+								auto balnSeq = bamAlnToSeqInfo(bAln, true);
 								if (extractPars.filterOffLowEntropyOrphansRecruits_) {
 									kmerInfo kInfo(balnSeq.seq_, extractPars.entropyKlen_, false);
 									if (kInfo.computeKmerEntropy() < extractPars.filterOffLowEntropyOrphansRecruitsCutOff_) {
@@ -1257,8 +1249,7 @@ BamExtractor::ExtractedFilesOpts BamExtractor::extractReadsWtihCrossRegionMappin
 								/**@todo look into this...*/
 								if(subSamplingFunction()){
 									writeTheThrownAwayMate(bAln,
-											seqInfo(bAln.Name, bAln.QueryBases, bAln.Qualities,
-													SangerQualOffset));
+											bamAlnToSeqInfo(bAln, true));
 								}
 							}
 						}
@@ -1292,22 +1283,22 @@ BamExtractor::ExtractedFilesOpts BamExtractor::extractReadsWtihCrossRegionMappin
 						orphansSiblingsLocationFile << search->Name
 								<< "\t" << (bestRegions.empty() ? "none" : estd::to_string(smallestDistance))
 								<< "\t" << (bestRegions.empty() ? "none" : njh::conToStr(bestRegions, ","))
-								<< "\t" << (search->RefID < 0 ? std::string("*") : refData[search->RefID].RefName)
-								<< "\t" << search->Position
+								<< "\t" << (search->RefID >= refData.size() ? std::string("*") : refData[search->RefID].RefName)
+								<< "\t" << BamAlignment::asFileValue(search->Position)
 								<< "\t" << njh::boolToStr(search->IsMapped())
-								<< "\t" << (search->MateRefID < 0 ? std::string("*") : refData[search->MateRefID].RefName)
-								<< "\t" << search->MatePosition
+								<< "\t" << (search->MateRefID >= refData.size() ? std::string("*") : refData[search->MateRefID].RefName)
+								<< "\t" << BamAlignment::asFileValue(search->MatePosition)
 								<< "\t" << njh::boolToStr(search->IsMateMapped())
 								<< "\n";
 					} else {
 						orphansSiblingsLocationFile << search->Name
 								<< "\t" << "*"
 								<< "\t" << "*"
-								<< "\t" << (search->RefID < 0 ? std::string("*") : refData[search->RefID].RefName)
-								<< "\t" << search->Position
+								<< "\t" << (search->RefID >= refData.size() ? std::string("*") : refData[search->RefID].RefName)
+								<< "\t" << BamAlignment::asFileValue(search->Position)
 								<< "\t" << njh::boolToStr(search->IsMapped())
-								<< "\t" << (search->MateRefID < 0 ? std::string("*") : refData[search->MateRefID].RefName)
-								<< "\t" << search->MatePosition
+								<< "\t" << (search->MateRefID >= refData.size() ? std::string("*") : refData[search->MateRefID].RefName)
+								<< "\t" << BamAlignment::asFileValue(search->MatePosition)
 								<< "\t" << njh::boolToStr(search->IsMateMapped())
 								<< "\n";
 					}
@@ -1355,7 +1346,7 @@ BamExtractor::ExtractedFilesOpts BamExtractor::extractReadsWtihCrossRegionMappin
 						}
 					} else {
 						bool pass = true;
-						auto searchSeq = seqInfo(search->Name, search->QueryBases, search->Qualities, SangerQualOffset);
+						auto searchSeq = bamAlnToSeqInfo(*search, true);
 	//					std::cout << searchSeq.name_ << std::endl;
 						if (extractPars.filterOffLowEntropyOrphansRecruits_) {
 							kmerInfo kInfo(searchSeq.seq_, extractPars.entropyKlen_, false);
@@ -1385,7 +1376,7 @@ BamExtractor::ExtractedFilesOpts BamExtractor::extractReadsWtihCrossRegionMappin
 									//writer.openWrite(bamAlnToSeqInfo(*search));
 								}
 							} else {
-								seqInfo searchSeq(search->Name, search->QueryBases, search->Qualities, SangerQualOffset);
+								seqInfo searchSeq = bamAlnToSeqInfo(*search, true);
 								if((len(searchSeq) > searchRegion->getLen() || searchRegion->getLen() < 150) && searchIn){
 									searchSeq = trimAlnSeqToRegion(*search, *searchRegion, refData, keepClipWhenTrimming);
 								}

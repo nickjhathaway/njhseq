@@ -25,7 +25,7 @@
 // along with njhseq.  If not, see <http://www.gnu.org/licenses/>.
 //
 
-#include "njhseq/BamToolsUtils/BamToolsUtils.hpp"
+#include "njhseq/BamUtils/BamUtils.hpp"
 #include "njhseq/objects/BioDataObject/GenomicRegion.hpp"
 
 #include <array>

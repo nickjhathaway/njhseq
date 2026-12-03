@@ -50,6 +50,8 @@ struct CollapseAndCallVariantsPars{
 	VecStr metaFieldsToCalcPopDiffs;
 
 	bfs::path alnCacheDir;
+
+	bool lowWrite{false}; /**< only write what SeekDeep variantCallOnSeqAndProtein reads to make its reports: uniqueSeqs (fasta, meta, lab isolate names), refSeqs, the vcfs, diversity and prev/freq tables, perMetaFields, the unmapped/untranslatable lists, the gene coding beds and summaryTable*/
 };
 
 

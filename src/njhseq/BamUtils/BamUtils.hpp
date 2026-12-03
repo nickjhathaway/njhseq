@@ -19,7 +19,7 @@
 // along with njhseq.  If not, see <http://www.gnu.org/licenses/>.
 //
 /*
- * BamToolsUtils.hpp
+ * BamUtils.hpp
  *
  *  Created on: May 28, 2015
  *      Author: nick
@@ -167,13 +167,13 @@ inline Json::Value toJson(const njhseq::BamAlignment & bAln){
 	ret["InsertSize"] = njh::json::toJson(bAln.InsertSize);
 	ret["Length"] = njh::json::toJson(bAln.Length);
 	ret["MapQuality"] = njh::json::toJson(bAln.MapQuality);
-	ret["MatePosition"] = njh::json::toJson(bAln.MatePosition);
-	ret["MateRefID"] = njh::json::toJson(bAln.MateRefID);
+	ret["MatePosition"] = njh::json::toJson(njhseq::BamAlignment::asFileValue(bAln.MatePosition));
+	ret["MateRefID"] = njh::json::toJson(njhseq::BamAlignment::asFileValue(bAln.MateRefID));
 	ret["Name"] = njh::json::toJson(bAln.Name);
-	ret["Position"] = njh::json::toJson(bAln.Position);
-	ret["Qualities"] = njh::json::toJson(bAln.Qualities);
+	ret["Position"] = njh::json::toJson(njhseq::BamAlignment::asFileValue(bAln.Position));
+	ret["Qualities"] = njh::json::toJson(bAln.GetQualitiesString());
 	ret["QueryBases"] = njh::json::toJson(bAln.QueryBases);
-	ret["RefID"] = njh::json::toJson(bAln.RefID);
+	ret["RefID"] = njh::json::toJson(njhseq::BamAlignment::asFileValue(bAln.RefID));
 	ret["TagDataRaw"] = njh::json::toJson(bAln.TagData);
 	ret["TagNames"] = njh::json::toJson(bAln.GetTagNames());
 	std::unordered_map<std::string, Json::Value> tagData;

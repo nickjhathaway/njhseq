@@ -116,6 +116,14 @@ public:
 	table markChimerasTest(std::vector<cluster> &processedReads, aligner &alignerObj,
 			const ChimeraOpts & chiOpts) const;
 
+	template<typename READ>
+	std::pair<size_t, size_t> chimeraDonorPositions(READ &parent, READ &candidate,
+			aligner &alignerObj, const ChimeraOpts & chiOpts) const;
+
+	template<typename READ>
+	table markChimerasExtraRules(std::vector<READ> &processedReads,
+			aligner &alignerObj, const ChimeraOpts & chiOpts) const;
+
 
 };
 
@@ -546,8 +554,309 @@ void collapser::runClustering(std::vector<CLUSTER> &currentClusters,
 }
 
 template<typename READ>
+std::pair<size_t, size_t> collapser::chimeraDonorPositions(READ &parent,
+		READ &candidate, aligner &alignerObj, const ChimeraOpts & chiOpts) const {
+	//frontPos: the candidate matches the parent from its start up to this position, 0 for no match
+	//endPos: the candidate matches the parent from after this position to its end, max for no match
+	size_t frontPos = 0;
+	size_t endPos = std::numeric_limits<size_t>::max();
+	//global align
+	alignerObj.alignCacheGlobal(parent, candidate);
+	//profile alignment
+	alignerObj.profileAlignment(parent, candidate,
+			false, true, false);
+	if (opts_.verboseOpts_.verbose_ && opts_.verboseOpts_.debug_) {
+		std::cout << "alignerObj.mismatches_.size()"
+				<< alignerObj.comp_.distances_.mismatches_.size() << std::endl;
+		std::cout << "alignerObj.alignmentGaps_.size()"
+				<< alignerObj.comp_.distances_.alignmentGaps_.size() << std::endl;
+	}
+	std::map<uint32_t, mismatch> savedMismatches =
+			alignerObj.comp_.distances_.mismatches_;
+	//remove any low quality errors
+	if (!chiOpts.keepLowQaulityMismatches_) {
+		std::vector<uint32_t> lowQualMismatches;
+		for (const auto & mis : savedMismatches) {
+			if (!mis.second.highQuality(alignerObj.qScorePars_)) {
+				lowQualMismatches.emplace_back(mis.first);
+			}
+		}
+		for (const auto & er : lowQualMismatches) {
+			savedMismatches.erase(er);
+		}
+	}
+
+	if (alignerObj.comp_.distances_.mismatches_.size() > 0
+			|| alignerObj.comp_.twoBaseIndel_ > 0
+			|| alignerObj.comp_.largeBaseIndel_ > 0) {
+		//save the current mismatches and gap infos
+
+		auto savedGapInfo = alignerObj.comp_.distances_.alignmentGaps_;
+		if (savedMismatches.size() > 0) {
+			bool passEnd = true;
+			bool passFront = true;
+			//check front until first mismatch
+			if (savedMismatches.begin()->second.seqBasePos + 1
+					<= chiOpts.overLapSizeCutoff_) {
+				passFront = false;
+			} else {
+				alignerObj.profileAlignment(parent,
+						candidate, false, true, false, 0,
+						savedMismatches.begin()->first);
+				passFront = chiOpts.chiOverlap_.passErrorProfile(alignerObj.comp_);
+				if (passFront) {
+					frontPos = savedMismatches.begin()->second.seqBasePos;
+					//candidate.frontChiPos.insert( {
+					//	savedMismatches.begin()->second.seqBasePos, pos });
+				}
+			}
+			//check end from last mismatch
+			if (chiOpts.overLapSizeCutoff_
+					>= (len(getSeqBase(candidate))
+							- savedMismatches.rbegin()->second.seqBasePos)) {
+				passEnd = false;
+			} else {
+				alignerObj.profileAlignment(parent,
+						candidate, false, true, false,
+						savedMismatches.rbegin()->first + 1);
+				passEnd = chiOpts.chiOverlap_.passErrorProfile(alignerObj.comp_);
+				if (passEnd) {
+					endPos = savedMismatches.rbegin()->second.seqBasePos;
+
+					//candidate.endChiPos.insert( {
+					//		savedMismatches.rbegin()->second.seqBasePos, pos });
+				}
+			}
+		}
+
+		if (savedGapInfo.size() > 0) {
+			//check front until first large gap
+			for (const auto & g : savedGapInfo) {
+				if (g.second.size_ <= 1) {
+					continue;
+				}
+				if (g.second.seqPos_ + 1 <= chiOpts.overLapSizeCutoff_) {
+					continue;
+				}
+				alignerObj.profileAlignment(parent,
+						candidate, false, true, false, 0,
+						g.second.startPos_);
+				if (chiOpts.chiOverlap_.passErrorProfile(alignerObj.comp_)) {
+					size_t gapPos = getRealPosForAlnPos(
+							alignerObj.alignObjectB_.seqBase_.seq_, g.second.startPos_);
+					if (gapPos > frontPos) {
+						frontPos = gapPos;
+					}
+					//candidate.frontChiPos.insert(
+					//		{ getRealPosForAlnPos(alignerObj.alignObjectB_.seqBase_.seq_, g.second.startPos_), pos });
+				}
+				break;
+			}
+
+			//check end from last large gap
+			for (const auto & g : iter::reversed(savedGapInfo)) {
+				if (g.second.size_ <= 1) {
+					continue;
+				}
+				if (len(getSeqBase(candidate))
+						- (g.second.seqPos_ + g.second.size_)
+						<= chiOpts.overLapSizeCutoff_) {
+					continue;
+				}
+				alignerObj.profileAlignment(parent,
+						candidate, false, true, false,
+						g.second.startPos_ + g.second.size_);
+
+				if (chiOpts.chiOverlap_.passErrorProfile(alignerObj.comp_)) {
+					size_t gapPos = 0;
+					if (g.second.ref_) {
+						gapPos = getRealPosForAlnPos(
+								alignerObj.alignObjectB_.seqBase_.seq_, g.second.startPos_)
+								+ g.second.size_ - 1;
+						//candidate.endChiPos.insert(
+						//		{ getRealPosForAlnPos(alignerObj.alignObjectB_.seqBase_.seq_,
+						//				g.second.startPos_) + g.second.size_ - 1, pos });
+					} else {
+						/**@todo something else should probably happen if this is 0 */
+						if (0
+								== getRealPosForAlnPos(
+										alignerObj.alignObjectB_.seqBase_.seq_,
+										g.second.startPos_)) {
+							gapPos = getRealPosForAlnPos(
+									alignerObj.alignObjectB_.seqBase_.seq_,
+									g.second.startPos_);
+							//candidate.endChiPos.insert(
+							//		{ getRealPosForAlnPos(alignerObj.alignObjectB_.seqBase_.seq_,
+							//				g.second.startPos_), pos });
+						} else {
+							gapPos = getRealPosForAlnPos(
+									alignerObj.alignObjectB_.seqBase_.seq_,
+									g.second.startPos_) - 1;
+							//candidate.endChiPos.insert(
+							//		{ getRealPosForAlnPos(alignerObj.alignObjectB_.seqBase_.seq_,
+							//				g.second.startPos_) - 1, pos });
+						}
+					}
+					if (gapPos < endPos) {
+						endPos = gapPos;
+					}
+				}
+				break;
+			}
+		} // pass gaps size > 0
+	} // pass has errors
+	return {frontPos, endPos};
+}
+
+template<typename READ>
+table collapser::markChimerasExtraRules(std::vector<READ> &processedReads,
+		aligner &alignerObj, const ChimeraOpts & chiOpts) const {
+	table ret(VecStr { "read", "readCnt",
+		"parent1", "parent1Cnt", "parent1Ratio", "parent1SeqPos",
+		"parent2", "parent2Cnt", "parent2Ratio", "parent2SeqPos", "rule" });
+	//assumes clusters are coming in sorted by total count
+	if (processedReads.size() <= 2) {
+		return ret;
+	}
+	struct Donor {
+		size_t readPos_;
+		double ratio_;
+		size_t frontPos_;
+		size_t endPos_;
+	};
+	const size_t noEnd = std::numeric_limits<size_t>::max();
+	//collect the clusters matching the start or the end of each candidate
+	//clusters after the candidate are only needed for the summed donor rule
+	std::vector<std::vector<Donor>> donors(processedReads.size());
+	for (const auto subPos : iter::range<size_t>(2, processedReads.size())) {
+		const auto & candidate = getSeqBase(processedReads[subPos]);
+		if (candidate.cnt_ <= chiOpts.runCutOff_) {
+			continue;
+		}
+		for (const auto pos : iter::range<size_t>(0, processedReads.size())) {
+			if (pos == subPos || (pos > subPos && !chiOpts.sumSharedDonors_)) {
+				continue;
+			}
+			const auto & parent = getSeqBase(processedReads[pos]);
+			if (parent.seq_ == candidate.seq_) {
+				continue;
+			}
+			auto donorPositions = chimeraDonorPositions(processedReads[pos],
+					processedReads[subPos], alignerObj, chiOpts);
+			if (0 == donorPositions.first && noEnd == donorPositions.second) {
+				continue;
+			}
+			donors[subPos].emplace_back(Donor { pos, parent.cnt_ / candidate.cnt_,
+					donorPositions.first, donorPositions.second });
+		}
+	}
+	auto addRow = [&](size_t subPos, const Donor & front, const Donor & end,
+			const std::string & rule) {
+		ret.content_.emplace_back(
+				toVecStr(getSeqBase(processedReads[subPos]).name_,
+						getSeqBase(processedReads[subPos]).cnt_,
+						getSeqBase(processedReads[front.readPos_]).name_,
+						getSeqBase(processedReads[front.readPos_]).cnt_, front.ratio_,
+						front.frontPos_, getSeqBase(processedReads[end.readPos_]).name_,
+						getSeqBase(processedReads[end.readPos_]).cnt_, end.ratio_,
+						end.endPos_, rule));
+	};
+	auto isCrossOver = [&](const Donor & end, const Donor & front) {
+		return noEnd != end.endPos_ && 0 != front.frontPos_
+				&& end.readPos_ != front.readPos_
+				&& end.endPos_ + chiOpts.posSpacing_ < front.frontPos_;
+	};
+	std::vector<bool> marked(processedReads.size(), false);
+	std::vector<bool> markedByParentFreqs(processedReads.size(), false);
+	//parent rules, using only clusters more abundant than the candidate
+	for (const auto subPos : iter::range<size_t>(2, processedReads.size())) {
+		std::optional<std::pair<Donor, Donor>> strongWeakPair;
+		for (const auto & end : donors[subPos]) {
+			if (end.readPos_ > subPos) {
+				continue;
+			}
+			for (const auto & front : donors[subPos]) {
+				if (front.readPos_ > subPos || !isCrossOver(end, front)) {
+					continue;
+				}
+				if (end.ratio_ >= chiOpts.parentFreqs_
+						&& front.ratio_ >= chiOpts.parentFreqs_) {
+					if (!markedByParentFreqs[subPos]) {
+						markedByParentFreqs[subPos] = true;
+						addRow(subPos, front, end, "parentFreqs");
+					}
+				} else if (chiOpts.strongParentFreqs_ > 0 && !strongWeakPair
+						&& std::max(end.ratio_, front.ratio_) >= chiOpts.strongParentFreqs_
+						&& std::min(end.ratio_, front.ratio_) >= chiOpts.weakParentFreqs_) {
+					strongWeakPair = std::make_pair(front, end);
+				}
+			}
+		}
+		if (markedByParentFreqs[subPos]) {
+			marked[subPos] = true;
+		} else if (strongWeakPair) {
+			marked[subPos] = true;
+			addRow(subPos, strongWeakPair->first, strongWeakPair->second,
+					"strongWeakParents");
+		}
+	}
+	//summed donor rule, donors are any other cluster not marked by the parentFreqs rule
+	if (chiOpts.sumSharedDonors_) {
+		for (const auto subPos : iter::range<size_t>(2, processedReads.size())) {
+			if (marked[subPos]) {
+				continue;
+			}
+			std::vector<Donor> subDonors;
+			for (const auto & donor : donors[subPos]) {
+				if (!markedByParentFreqs[donor.readPos_]) {
+					subDonors.emplace_back(donor);
+				}
+			}
+			for (const auto & end : subDonors) {
+				for (const auto & front : subDonors) {
+					if (marked[subPos] || !isCrossOver(end, front)) {
+						continue;
+					}
+					double frontSum = 0;
+					double frontMax = 0;
+					double endSum = 0;
+					double endMax = 0;
+					for (const auto & donor : subDonors) {
+						if (0 != donor.frontPos_ && donor.readPos_ != end.readPos_
+								&& donor.frontPos_ > end.endPos_ + chiOpts.posSpacing_) {
+							frontSum += donor.ratio_;
+							frontMax = std::max(frontMax, donor.ratio_);
+						}
+						if (noEnd != donor.endPos_ && donor.readPos_ != front.readPos_
+								&& donor.endPos_ + chiOpts.posSpacing_ < front.frontPos_) {
+							endSum += donor.ratio_;
+							endMax = std::max(endMax, donor.ratio_);
+						}
+					}
+					if (frontSum >= chiOpts.parentFreqs_ && endSum >= chiOpts.parentFreqs_
+							&& frontMax >= chiOpts.weakParentFreqs_
+							&& endMax >= chiOpts.weakParentFreqs_) {
+						marked[subPos] = true;
+						addRow(subPos, front, end, "summedDonors");
+					}
+				}
+			}
+		}
+	}
+	for (const auto subPos : iter::range<size_t>(2, processedReads.size())) {
+		if (marked[subPos]) {
+			getSeqBase(processedReads[subPos]).markAsChimeric();
+		}
+	}
+	return ret;
+}
+
+template<typename READ>
 table collapser::markChimeras(std::vector<READ> &processedReads,
 		aligner &alignerObj, const ChimeraOpts & chiOpts) const {
+	if (chiOpts.extraParentRules()) {
+		return markChimerasExtraRules(processedReads, alignerObj, chiOpts);
+	}
 	table ret(VecStr { "read", "readCnt",
 		"parent1", "parent1Cnt", "parent1Ratio", "parent1SeqPos",
 		"parent2", "parent2Cnt", "parent2Ratio", "parent2SeqPos" });
@@ -597,161 +906,18 @@ table collapser::markChimeras(std::vector<READ> &processedReads,
 					== getSeqBase(processedReads[subPos]).seq_) {
 				continue;
 			}
-			//global align
-			alignerObj.alignCacheGlobal(processedReads[pos], processedReads[subPos]);
-			//profile alignment
-			alignerObj.profileAlignment(processedReads[pos], processedReads[subPos],
-					false, true, false);
-			if (opts_.verboseOpts_.verbose_ && opts_.verboseOpts_.debug_) {
-				std::cout << "alignerObj.mismatches_.size()"
-						<< alignerObj.comp_.distances_.mismatches_.size() << std::endl;
-				std::cout << "alignerObj.alignmentGaps_.size()"
-						<< alignerObj.comp_.distances_.alignmentGaps_.size() << std::endl;
+			auto donorPositions = chimeraDonorPositions(processedReads[pos],
+					processedReads[subPos], alignerObj, chiOpts);
+			size_t frontPos = donorPositions.first;
+			size_t endPos = donorPositions.second;
+			//check to see if we have an endPos
+			if (std::numeric_limits<size_t>::max() != endPos) {
+				endChiPos[endPos].emplace_back(pos);
 			}
-			std::map<uint32_t, mismatch> savedMismatches =
-					alignerObj.comp_.distances_.mismatches_;
-			//remove any low quality errors
-			if (!chiOpts.keepLowQaulityMismatches_) {
-				std::vector<uint32_t> lowQualMismatches;
-				for (const auto & mis : savedMismatches) {
-					if (!mis.second.highQuality(alignerObj.qScorePars_)) {
-						lowQualMismatches.emplace_back(mis.first);
-					}
-				}
-				for (const auto & er : lowQualMismatches) {
-					savedMismatches.erase(er);
-				}
+			//check to see if we have a frontPos
+			if (0 != frontPos) {
+				frontChiPos[frontPos].emplace_back(pos);
 			}
-
-			if (alignerObj.comp_.distances_.mismatches_.size() > 0
-					|| alignerObj.comp_.twoBaseIndel_ > 0
-					|| alignerObj.comp_.largeBaseIndel_ > 0) {
-				//save the current mismatches and gap infos
-
-				auto savedGapInfo = alignerObj.comp_.distances_.alignmentGaps_;
-				size_t frontPos = 0;
-				size_t endPos = std::numeric_limits<size_t>::max();
-				if (savedMismatches.size() > 0) {
-					bool passEnd = true;
-					bool passFront = true;
-					//check front until first mismatch
-					if (savedMismatches.begin()->second.seqBasePos + 1
-							<= chiOpts.overLapSizeCutoff_) {
-						passFront = false;
-					} else {
-						alignerObj.profileAlignment(processedReads[pos],
-								processedReads[subPos], false, true, false, 0,
-								savedMismatches.begin()->first);
-						passFront = chiOpts.chiOverlap_.passErrorProfile(alignerObj.comp_);
-						if (passFront) {
-							frontPos = savedMismatches.begin()->second.seqBasePos;
-							//processedReads[subPos].frontChiPos.insert( {
-							//	savedMismatches.begin()->second.seqBasePos, pos });
-						}
-					}
-					//check end from last mismatch
-					if (chiOpts.overLapSizeCutoff_
-							>= (len(getSeqBase(processedReads[subPos]))
-									- savedMismatches.rbegin()->second.seqBasePos)) {
-						passEnd = false;
-					} else {
-						alignerObj.profileAlignment(processedReads[pos],
-								processedReads[subPos], false, true, false,
-								savedMismatches.rbegin()->first + 1);
-						passEnd = chiOpts.chiOverlap_.passErrorProfile(alignerObj.comp_);
-						if (passEnd) {
-							endPos = savedMismatches.rbegin()->second.seqBasePos;
-
-							//processedReads[subPos].endChiPos.insert( {
-							//		savedMismatches.rbegin()->second.seqBasePos, pos });
-						}
-					}
-				}
-
-				if (savedGapInfo.size() > 0) {
-					//check front until first large gap
-					for (const auto & g : savedGapInfo) {
-						if (g.second.size_ <= 1) {
-							continue;
-						}
-						if (g.second.seqPos_ + 1 <= chiOpts.overLapSizeCutoff_) {
-							continue;
-						}
-						alignerObj.profileAlignment(processedReads[pos],
-								processedReads[subPos], false, true, false, 0,
-								g.second.startPos_);
-						if (chiOpts.chiOverlap_.passErrorProfile(alignerObj.comp_)) {
-							size_t gapPos = getRealPosForAlnPos(
-									alignerObj.alignObjectB_.seqBase_.seq_, g.second.startPos_);
-							if (gapPos > frontPos) {
-								frontPos = gapPos;
-							}
-							//processedReads[subPos].frontChiPos.insert(
-							//		{ getRealPosForAlnPos(alignerObj.alignObjectB_.seqBase_.seq_, g.second.startPos_), pos });
-						}
-						break;
-					}
-
-					//check end from last large gap
-					for (const auto & g : iter::reversed(savedGapInfo)) {
-						if (g.second.size_ <= 1) {
-							continue;
-						}
-						if (len(getSeqBase(processedReads[subPos]))
-								- (g.second.seqPos_ + g.second.size_)
-								<= chiOpts.overLapSizeCutoff_) {
-							continue;
-						}
-						alignerObj.profileAlignment(processedReads[pos],
-								processedReads[subPos], false, true, false,
-								g.second.startPos_ + g.second.size_);
-
-						if (chiOpts.chiOverlap_.passErrorProfile(alignerObj.comp_)) {
-							size_t gapPos = 0;
-							if (g.second.ref_) {
-								gapPos = getRealPosForAlnPos(
-										alignerObj.alignObjectB_.seqBase_.seq_, g.second.startPos_)
-										+ g.second.size_ - 1;
-								//processedReads[subPos].endChiPos.insert(
-								//		{ getRealPosForAlnPos(alignerObj.alignObjectB_.seqBase_.seq_,
-								//				g.second.startPos_) + g.second.size_ - 1, pos });
-							} else {
-								/**@todo something else should probably happen if this is 0 */
-								if (0
-										== getRealPosForAlnPos(
-												alignerObj.alignObjectB_.seqBase_.seq_,
-												g.second.startPos_)) {
-									gapPos = getRealPosForAlnPos(
-											alignerObj.alignObjectB_.seqBase_.seq_,
-											g.second.startPos_);
-									//processedReads[subPos].endChiPos.insert(
-									//		{ getRealPosForAlnPos(alignerObj.alignObjectB_.seqBase_.seq_,
-									//				g.second.startPos_), pos });
-								} else {
-									gapPos = getRealPosForAlnPos(
-											alignerObj.alignObjectB_.seqBase_.seq_,
-											g.second.startPos_) - 1;
-									//processedReads[subPos].endChiPos.insert(
-									//		{ getRealPosForAlnPos(alignerObj.alignObjectB_.seqBase_.seq_,
-									//				g.second.startPos_) - 1, pos });
-								}
-							}
-							if (gapPos < endPos) {
-								endPos = gapPos;
-							}
-						}
-						break;
-					}
-				} // pass gaps size > 0
-				//check to see if we have an endPos
-				if (std::numeric_limits<size_t>::max() != endPos) {
-					endChiPos[endPos].emplace_back(pos);
-				}
-				//check to see if we have a frontPos
-				if (0 != frontPos) {
-					frontChiPos[frontPos].emplace_back(pos);
-				}
-			} // pass has errors
 		} // pos loop
 
 		struct ChiParLocs {

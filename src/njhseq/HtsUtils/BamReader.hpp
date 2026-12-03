@@ -77,11 +77,11 @@ public:
 	 *
 	 * @param leftRefID reference index
 	 * @param leftPos 0-based start
-	 * @param rightRefID must equal leftRefID, or be -1 to read to the end of the reference
-	 * @param rightPos 0-based end, exclusive (ignored when rightRefID is -1)
+	 * @param rightRefID must equal leftRefID, or be BamAlignment::NoRefID to read to the end of the reference
+	 * @param rightPos 0-based end, exclusive (ignored when rightRefID is NoRefID)
 	 * @return false on failure, see GetErrorString()
 	 */
-	bool SetRegion(int32_t leftRefID, int32_t leftPos, int32_t rightRefID, int32_t rightPos);
+	bool SetRegion(uint32_t leftRefID, uint32_t leftPos, uint32_t rightRefID, uint32_t rightPos);
 	/**@brief Go back to reading the whole file from its first alignment
 	 */
 	bool ClearRegion();
@@ -95,10 +95,10 @@ public:
 	bool GetNextAlignmentCore(BamAlignment & aln);
 
 	const RefVector & GetReferenceData() const;
-	int32_t GetReferenceCount() const;
-	/**@brief Index of a reference by name, -1 if not in the header
+	uint32_t GetReferenceCount() const;
+	/**@brief Index of a reference by name, BamAlignment::NoRefID if not in the header
 	 */
-	int32_t GetReferenceID(const std::string & refName) const;
+	uint32_t GetReferenceID(const std::string & refName) const;
 	/**@brief The header as SAM text
 	 */
 	std::string GetHeaderText() const;

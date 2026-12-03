@@ -157,7 +157,7 @@ GenomicRegion::GenomicRegion(const BamAlignment & bAln,
 		const RefVector & refData):
 				uid_(bAln.Name),
 				alternateUids_(VecStr{ bAln.Name }),
-				chrom_(-1 == bAln.RefID ? std::string("*") : refData.at(bAln.RefID).RefName),
+				chrom_(BamAlignment::NoRefID == bAln.RefID ? std::string("*") : refData.at(bAln.RefID).RefName),
 				start_(bAln.Position),
 				end_(bAln.GetEndPosition()),
 				reverseSrand_(bAln.IsReverseStrand()) {
@@ -191,11 +191,7 @@ void GenomicRegion::checkRegion(const BamReader & bReader,
 	}
 	for (const auto & refN : refs) {
 		if (refN.RefName == chrom_) {
-			if(refN.RefLength < 0){
-				std::stringstream ss;
-				ss << "Error, ref length for " << chrom_ << " is less than 0: " << refN.RefLength << std::endl;
-				throw std::runtime_error{ss.str()};
-			}else	if (start_ > static_cast<size_t>(refN.RefLength)) {
+			if (start_ > refN.RefLength) {
 				std::stringstream ss;
 				ss << "Error, start: " << start_ << " is greater than " << chrom_
 						<< " length: " << refN.RefLength << std::endl;
@@ -543,7 +539,7 @@ seqInfo GenomicRegion::extractSeq(TwoBit::TwoBitFile & twobitReader) const{
 
 double GenomicRegion::getPercInRegion(const BamAlignment & bAln,
 		const RefVector & refData) const {
-	if(bAln.RefID < 0){
+	if(BamAlignment::NoRefID == bAln.RefID){
 		return 0;
 	}
 	return getPercInRegion(bAln, refData.at(bAln.RefID).RefName);

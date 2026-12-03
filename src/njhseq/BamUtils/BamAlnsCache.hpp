@@ -75,12 +75,12 @@ public:
 	 *
 	 * @return a map with the min pos by refId
 	 */
-	std::unordered_map<int32_t, int32_t> getMinPos() const;
+	std::unordered_map<uint32_t, uint32_t> getMinPos() const;
 	/**@brief Get the max alignment position for each refId
 	 *
 	 * @return a map with the max pos by refId
 	 */
-	std::unordered_map<int32_t, int32_t> getMaxEndPos() const;
+	std::unordered_map<uint32_t, uint32_t> getMaxEndPos() const;
 
 	using size_type = std::unordered_map<std::string, BamAlignment>::size_type;
 

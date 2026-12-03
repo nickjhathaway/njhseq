@@ -17,8 +17,8 @@
 #include "njhseq/objects/BioDataObject.h"
 #include "njhseq/GenomeUtils.h"
 #include "njhseq/objects/Gene/GeneFromGffs.hpp"
-#include "njhseq/BamToolsUtils.h"
-#include "njhseq/BamToolsUtils/ReAlignedSeq.hpp"
+#include "njhseq/BamUtils.h"
+#include "njhseq/BamUtils/ReAlignedSeq.hpp"
 #include "njhseq/programUtils/seqSetUp.hpp"
 #include "njhseq/objects/Gene/VCFOutput.hpp"
 
@@ -303,6 +303,7 @@ public:
 
 		bool keepTemporaryFiles_ = false;
 		bool writeOutGeneInfos_ = true;
+		bool lowWrite_ = false;/**< only write each gene's coding region bed to geneInfos/ and no time log*/
 
 		bfs::path knownAminoAcidMutationsFnp_; //! at least 2 columns, transcriptid, aaposition/
 
@@ -401,6 +402,7 @@ public:
 		void writeOutTranslatedIndvVars(const OutOptions & outOpts, const std::unordered_map<std::string, std::set<uint32_t>> & knownAminoAcidPositions1Based = {}) const;
 
 		void writeOutAATypedInfo(const OutOptions &outOpts) const;
+		void writeOutAATypedInfo(std::ostream & out) const;
 	};
 
 
@@ -722,10 +724,12 @@ TranslatorByAlignment::TranslatorByAlignmentResult TranslatorByAlignment::run(
 		callVariantsForRun(minMaxPositionsPerChrom, tReader, setUp.locs, sampReadCountsForHaps, rPars, watch, ret);
 	}
 
-	OutOptions timeLogOpts(njh::files::make_path(pars_.workingDirtory_, "timeLog.txt"));
-	timeLogOpts.overWriteFile_ = true;
-	OutputStream timeLogOut(timeLogOpts);
-	watch.logLapTimes(timeLogOut, true, 6, true);
+	if (!pars_.lowWrite_) {
+		OutOptions timeLogOpts(njh::files::make_path(pars_.workingDirtory_, "timeLog.txt"));
+		timeLogOpts.overWriteFile_ = true;
+		OutputStream timeLogOut(timeLogOpts);
+		watch.logLapTimes(timeLogOut, true, 6, true);
+	}
 	return ret;
 }
 

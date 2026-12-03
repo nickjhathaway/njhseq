@@ -1,6 +1,6 @@
 #pragma once
 /*
- * BamToolsUtils.hpp
+ * BamUtils.hpp
  *
  *  Created on: May 28, 2015
  *      Author: nick
@@ -26,12 +26,12 @@
 //
 
 
-#include "njhseq/BamToolsUtils/BamToolsUtils.hpp"
-#include "njhseq/BamToolsUtils/bamExtractUtils.hpp"
-#include "njhseq/BamToolsUtils/BamAlnsCache.hpp"
-#include "njhseq/BamToolsUtils/BamAlnsCacheWithRegion.hpp"
-#include "njhseq/BamToolsUtils/BamCountExtractStats.hpp"
-#include "njhseq/BamToolsUtils/ReAlignedSeq.hpp"
-#include "njhseq/BamToolsUtils/LockedBamReader.hpp"
+#include "njhseq/BamUtils/BamUtils.hpp"
+#include "njhseq/BamUtils/bamExtractUtils.hpp"
+#include "njhseq/BamUtils/BamAlnsCache.hpp"
+#include "njhseq/BamUtils/BamAlnsCacheWithRegion.hpp"
+#include "njhseq/BamUtils/BamCountExtractStats.hpp"
+#include "njhseq/BamUtils/ReAlignedSeq.hpp"
+#include "njhseq/BamUtils/LockedBamReader.hpp"
 
 

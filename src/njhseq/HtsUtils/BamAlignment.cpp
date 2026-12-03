@@ -160,8 +160,11 @@ bool BamAlignment::IsPrimaryAlignment() const {
 	return !(AlignmentFlag & (flagSecondary | flagSupplementary));
 }
 
-int32_t BamAlignment::GetEndPosition(bool usePadded, bool closedInterval) const {
-	int32_t alignEnd = Position;
+uint32_t BamAlignment::GetEndPosition(bool usePadded, bool closedInterval) const {
+	if (NoPosition == Position) {
+		return NoPosition;
+	}
+	uint32_t alignEnd = Position;
 	for (const auto & op : CigarData) {
 		switch (op.Type) {
 		case 'D':
@@ -184,6 +187,18 @@ int32_t BamAlignment::GetEndPosition(bool usePadded, bool closedInterval) const 
 		alignEnd -= 1;
 	}
 	return alignEnd;
+}
+
+bool BamAlignment::HasQualities() const {
+	return !Qualities.empty() && Qualities.size() == QueryBases.size();
+}
+
+std::string BamAlignment::GetQualitiesString(uint8_t offset) const {
+	std::string ret(Qualities.size(), ' ');
+	for (size_t pos = 0; pos < Qualities.size(); ++pos) {
+		ret[pos] = static_cast<char>(Qualities[pos] + offset);
+	}
+	return ret;
 }
 
 bool BamAlignment::buildAlignedBases() {

@@ -64,13 +64,13 @@ void fillFromHts(const bam1_t * b, const std::string & filename, BamAlignment & 
 	const auto & core = b->core;
 	aln.Name.assign(bam_get_qname(b));
 	aln.Length = core.l_qseq;
-	aln.RefID = core.tid;
-	aln.Position = static_cast<int32_t>(core.pos);
+	aln.RefID = core.tid < 0 ? BamAlignment::NoRefID : static_cast<uint32_t>(core.tid);
+	aln.Position = core.pos < 0 ? BamAlignment::NoPosition : static_cast<uint32_t>(core.pos);
 	aln.Bin = core.bin;
 	aln.MapQuality = core.qual;
 	aln.AlignmentFlag = core.flag;
-	aln.MateRefID = core.mtid;
-	aln.MatePosition = static_cast<int32_t>(core.mpos);
+	aln.MateRefID = core.mtid < 0 ? BamAlignment::NoRefID : static_cast<uint32_t>(core.mtid);
+	aln.MatePosition = core.mpos < 0 ? BamAlignment::NoPosition : static_cast<uint32_t>(core.mpos);
 	aln.InsertSize = static_cast<int32_t>(core.isize);
 	aln.Filename = filename;
 
@@ -90,14 +90,9 @@ void fillFromHts(const bam1_t * b, const std::string & filename, BamAlignment & 
 			aln.QueryBases[i] = seq_nt16_str[bam_seqi(seq, i)];
 		}
 		const uint8_t * qual = bam_get_qual(b);
-		if (0xFF == qual[0]) {
-			// no stored qualities: BamTools keeps the 0xFF bytes rather than converting them
-			aln.Qualities.assign(core.l_qseq, static_cast<char>(0xFF));
-		} else {
-			aln.Qualities.resize(core.l_qseq);
-			for (int32_t i = 0; i < core.l_qseq; ++i) {
-				aln.Qualities[i] = static_cast<char>(qual[i] + 33);
-			}
+		// 0xFF in the first byte means no stored qualities, which stays an empty vector
+		if (0xFF != qual[0]) {
+			aln.Qualities.assign(qual, qual + core.l_qseq);
 		}
 	}
 	aln.buildAlignedBases();
@@ -122,8 +117,8 @@ struct BamReader::Impl {
 
 	bool regionSet = false;
 	bool regionDone = false;
-	int32_t regionLeftPos = 0;
-	int32_t regionRightPos = 0;
+	uint32_t regionLeftPos = 0;
+	uint32_t regionRightPos = 0;
 
 	void clearRegion() {
 		if (nullptr != itr) {
@@ -196,7 +191,7 @@ bool BamReader::Open(const std::string & filename) {
 	const int32_t nRef = sam_hdr_nref(impl_->hdr);
 	impl_->refs.reserve(nRef);
 	for (int32_t tid = 0; tid < nRef; ++tid) {
-		impl_->refs.emplace_back(sam_hdr_tid2name(impl_->hdr, tid), static_cast<int32_t>(sam_hdr_tid2len(impl_->hdr, tid)));
+		impl_->refs.emplace_back(sam_hdr_tid2name(impl_->hdr, tid), static_cast<uint32_t>(sam_hdr_tid2len(impl_->hdr, tid)));
 	}
 	impl_->b = bam_init1();
 	return true;
@@ -230,7 +225,7 @@ bool BamReader::HasIndex() const {
 	return nullptr != impl_->idx;
 }
 
-bool BamReader::SetRegion(int32_t leftRefID, int32_t leftPos, int32_t rightRefID, int32_t rightPos) {
+bool BamReader::SetRegion(uint32_t leftRefID, uint32_t leftPos, uint32_t rightRefID, uint32_t rightPos) {
 	if (!IsOpen()) {
 		impl_->error = "no file is open";
 		return false;
@@ -239,23 +234,23 @@ bool BamReader::SetRegion(int32_t leftRefID, int32_t leftPos, int32_t rightRefID
 		impl_->error = "cannot set a region without an index, call LocateIndex() first";
 		return false;
 	}
-	if (leftRefID < 0 || leftRefID >= static_cast<int32_t>(impl_->refs.size()) || leftPos < 0) {
+	if (leftRefID >= impl_->refs.size() || BamAlignment::NoPosition == leftPos) {
 		impl_->error = "invalid region requested";
 		return false;
 	}
-	const int32_t refLength = impl_->refs[leftRefID].RefLength;
+	const uint32_t refLength = impl_->refs[leftRefID].RefLength;
 	if (leftPos >= refLength) {
 		impl_->error = "invalid region requested, start " + std::to_string(leftPos) + " is past the end of "
 				+ impl_->refs[leftRefID].RefName;
 		return false;
 	}
-	if (rightRefID >= 0 && rightRefID != leftRefID) {
+	if (BamAlignment::NoRefID != rightRefID && rightRefID != leftRefID) {
 		impl_->error = "regions spanning more than one reference aren't supported";
 		return false;
 	}
-	const int32_t end = (rightRefID == leftRefID && rightPos >= 1) ? rightPos : refLength;
+	const uint32_t end = (rightRefID == leftRefID && rightPos >= 1 && BamAlignment::NoPosition != rightPos) ? rightPos : refLength;
 	impl_->clearRegion();
-	impl_->itr = sam_itr_queryi(impl_->idx, leftRefID, leftPos, end);
+	impl_->itr = sam_itr_queryi(impl_->idx, static_cast<int>(leftRefID), leftPos, end);
 	if (nullptr == impl_->itr) {
 		impl_->error = "could not set region on " + impl_->refs[leftRefID].RefName;
 		return false;
@@ -326,17 +321,17 @@ const RefVector & BamReader::GetReferenceData() const {
 	return impl_->refs;
 }
 
-int32_t BamReader::GetReferenceCount() const {
-	return static_cast<int32_t>(impl_->refs.size());
+uint32_t BamReader::GetReferenceCount() const {
+	return static_cast<uint32_t>(impl_->refs.size());
 }
 
-int32_t BamReader::GetReferenceID(const std::string & refName) const {
+uint32_t BamReader::GetReferenceID(const std::string & refName) const {
 	for (size_t pos = 0; pos < impl_->refs.size(); ++pos) {
 		if (impl_->refs[pos].RefName == refName) {
-			return static_cast<int32_t>(pos);
+			return static_cast<uint32_t>(pos);
 		}
 	}
-	return -1;
+	return BamAlignment::NoRefID;
 }
 
 std::string BamReader::GetHeaderText() const {

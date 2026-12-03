@@ -38,6 +38,16 @@ struct ChimeraOpts {
 	bool keepLowQaulityMismatches_ = false;
 
 	uint32_t posSpacing_ = 3;
+
+	//also mark when one parent is at least strongParentFreqs_ times the candidate and the other at least weakParentFreqs_ times, 0 turns this off
+	double strongParentFreqs_ = 0;
+	double weakParentFreqs_ = 1;
+	//also mark when the summed counts of the clusters matching each side of a crossover are each at least parentFreqs_ times the candidate
+	bool sumSharedDonors_ = false;
+
+	bool extraParentRules() const {
+		return strongParentFreqs_ > 0 || sumSharedDonors_;
+	}
 };
 
 

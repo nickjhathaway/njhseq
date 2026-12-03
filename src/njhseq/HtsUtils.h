@@ -5,7 +5,7 @@
  *  Created on: Dec 2, 2026
  *      Author: nick
  *
- *  BAM/SAM/CRAM reading through htslib, replacing BamTools (see BamToolsUtils.h)
+ *  BAM/SAM/CRAM reading through htslib, replacing BamTools (see BamUtils.h)
  */
 //
 // njhseq - A library for analyzing sequence data

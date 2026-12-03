@@ -56,8 +56,8 @@ bool BamAlnsCache::has(const std::string & name) const {
 }
 
 
-std::unordered_map<int32_t, int32_t> BamAlnsCache::getMinPos() const {
-	std::unordered_map<int32_t, int32_t> ret;
+std::unordered_map<uint32_t, uint32_t> BamAlnsCache::getMinPos() const {
+	std::unordered_map<uint32_t, uint32_t> ret;
 	for (const auto & aln : cache_) {
 		if (njh::has(ret, aln.second->RefID)) {
 			if (aln.second->Position < ret[aln.second->RefID]) {
@@ -70,8 +70,8 @@ std::unordered_map<int32_t, int32_t> BamAlnsCache::getMinPos() const {
 	return ret;
 }
 
-std::unordered_map<int32_t, int32_t> BamAlnsCache::getMaxEndPos() const {
-	std::unordered_map<int32_t, int32_t> ret;
+std::unordered_map<uint32_t, uint32_t> BamAlnsCache::getMaxEndPos() const {
+	std::unordered_map<uint32_t, uint32_t> ret;
 	for (const auto & aln : cache_) {
 		if (njh::has(ret, aln.second->RefID)) {
 			if (aln.second->GetEndPosition() > ret[aln.second->RefID]) {
