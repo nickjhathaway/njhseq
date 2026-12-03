@@ -112,6 +112,11 @@ public:
 	bool popRepFromMembers_{true}; /**< set each population haplotype's sequence to one of its member sample haplotypes (see setPopRepsFromMembers) instead of the unweighted consensus*/
 	VecStr passingSamples_;
 	VecStr lowRepCntSamples_;
+
+	/**@brief rows from collapser::scoreChimeras collected in setUpSample when chiOpts.scoreOpts_.use_ (with a replicate column) */
+	table chimeraScores_;
+	/**@brief write chimeraScores_ (nothing when no sample was scored) */
+	void writeChimeraScores(const bfs::path & fnp, bool overWrite) const;
 	//samples left out of population clustering for any other reason, sample -> the Exclude reason reported for its clusters
 	std::map<std::string, std::string> otherExcludedSamples_;
 
