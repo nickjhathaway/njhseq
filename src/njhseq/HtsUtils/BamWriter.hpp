@@ -72,8 +72,16 @@ public:
 	std::string GetErrorString() const;
 
 	/**@brief Use extra threads for compression; call before Open
+	 *
+	 * A writer made on the main thread starts with GetDefaultNumThreads() (4, or NJHSEQ_BAM_THREADS
+	 * if set), one made on any other thread with none, as BamReader does.
 	 */
 	void SetNumThreads(uint32_t numThreads);
+	uint32_t GetNumThreads() const;
+	/**@brief Extra compression threads for writers made on the main thread from now on
+	 */
+	static uint32_t GetDefaultNumThreads();
+	static void SetDefaultNumThreads(uint32_t numThreads);
 	/**@brief The reference FASTA (with a .fai) used to write CRAM; call before Open
 	 */
 	void SetReferenceFasta(const std::string & fastaFnp);

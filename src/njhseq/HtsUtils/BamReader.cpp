@@ -50,12 +50,15 @@
 //
 
 #include "BamReader.hpp"
+#include "HtsThreads.hpp"
 
+#include <htslib/bgzf.h>
 #include <htslib/hts.h>
 #include <htslib/sam.h>
 
 #include <atomic>
 #include <cstdlib>
+#include <stdexcept>
 #include <thread>
 #include <unordered_map>
 
@@ -63,22 +66,8 @@ namespace njhseq {
 
 namespace {
 
-// static initialization runs on the main thread, before main()
-const std::thread::id mainThreadId = std::this_thread::get_id();
-
-uint32_t defaultNumThreadsFromEnv() {
-	const char * env = std::getenv("NJHSEQ_BAM_THREADS");
-	if (nullptr != env && '\0' != env[0]) {
-		try {
-			return static_cast<uint32_t>(std::stoul(env));
-		} catch (const std::exception &) {
-			// not a number, keep the default
-		}
-	}
-	return 2;
-}
-
-std::atomic<uint32_t> defaultNumThreads{defaultNumThreadsFromEnv()};
+// 2 decompression threads halve read time for whole files and regions (1 slows region reads)
+std::atomic<uint32_t> defaultNumThreads{htsThreads::fromEnv(2)};
 
 /**@brief Fill a record from htslib's, the way BamTools fills its BamAlignment
  */
@@ -141,6 +130,27 @@ struct BamReader::Impl {
 	std::string error;
 	uint32_t numThreads = 0;
 	bool threadsStarted = false;  //!< hts_set_threads was called on the open file
+	/**@brief the open file is BGZF without the end-of-file block, so it is probably cut off
+	 *
+	 * htslib's threaded BGZF reader (1.23.1 and 1.25 both) reads ahead, and once it reaches the
+	 * damaged last block a later index seek either waits forever (bgzf_seek_common never gets
+	 * SEEK_DONE) or fails on a region that is intact. Such files are read without decompression
+	 * threads: regions before the cut read normally and reading into it throws.
+	 */
+	bool missingEofBlock = false;
+
+	/**@brief start decompression threads on the open file unless it is missing its end-of-file block
+	 */
+	bool startThreads(uint32_t nThreads) {
+		if (0 == nThreads || threadsStarted || missingEofBlock) {
+			return true;
+		}
+		if (0 != hts_set_threads(fp, static_cast<int>(nThreads))) {
+			return false;
+		}
+		threadsStarted = true;
+		return true;
+	}
 	std::unordered_map<std::string, uint32_t> refIds;  //!< reference name to index, built at Open
 	std::string refFasta;
 
@@ -177,6 +187,7 @@ struct BamReader::Impl {
 			fp = nullptr;
 		}
 		threadsStarted = false;
+		missingEofBlock = false;
 		refs.clear();
 		refIds.clear();
 	}
@@ -188,7 +199,7 @@ struct BamReader::Impl {
 
 BamReader::BamReader() :
 		impl_(std::make_unique<Impl>()) {
-	impl_->numThreads = std::this_thread::get_id() == mainThreadId ? defaultNumThreads.load() : 0;
+	impl_->numThreads = htsThreads::onMainThread() ? defaultNumThreads.load() : 0;
 }
 
 BamReader::~BamReader() = default;
@@ -204,13 +215,14 @@ bool BamReader::Open(const std::string & filename) {
 		impl_->error = "could not open " + filename;
 		return false;
 	}
-	if (impl_->numThreads > 0) {
-		if (0 != hts_set_threads(impl_->fp, static_cast<int>(impl_->numThreads))) {
-			impl_->error = "could not start decompression threads for " + filename;
-			impl_->close();
-			return false;
-		}
-		impl_->threadsStarted = true;
+	// 0 means the end-of-file block is absent (1 present, 2 can't tell, e.g. a pipe); htslib also
+	// warns about this when it reads the header
+	impl_->missingEofBlock = bgzf == hts_get_format(impl_->fp)->compression
+			&& 0 == bgzf_check_EOF(impl_->fp->fp.bgzf);
+	if (!impl_->startThreads(impl_->numThreads)) {
+		impl_->error = "could not start decompression threads for " + filename;
+		impl_->close();
+		return false;
 	}
 	if (!impl_->refFasta.empty() && 0 != hts_set_fai_filename(impl_->fp, impl_->refFasta.c_str())) {
 		impl_->error = "could not set reference " + impl_->refFasta + " for " + filename;
@@ -316,6 +328,8 @@ bool BamReader::readNext(BamAlignment & aln, bool full) {
 		impl_->error = "no file is open";
 		return false;
 	}
+	// each read's result stands alone: after a false GetErrorString() is empty
+	impl_->error.clear();
 	if (impl_->regionDone) {
 		return false;
 	}
@@ -324,8 +338,11 @@ bool BamReader::readNext(BamAlignment & aln, bool full) {
 				sam_itr_next(impl_->fp, impl_->itr, impl_->b) :
 				sam_read1(impl_->fp, impl_->hdr, impl_->b);
 		if (ret < -1) {
-			impl_->error = "error reading " + impl_->filename + " (htslib returned " + std::to_string(ret) + ")";
-			return false;
+			// returning false here would look like the end of the file to every read loop, so a damaged
+			// file would be read in part without complaint (as it was with BamTools)
+			impl_->error = "error reading " + impl_->filename + " (htslib returned " + std::to_string(ret)
+					+ "): the file may be truncated or corrupt, or for a CRAM its reference can't be found";
+			throw std::runtime_error{impl_->error};
 		}
 		if (-1 == ret) {
 			impl_->regionDone = impl_->regionSet;
@@ -400,13 +417,7 @@ std::string BamReader::GetErrorString() const {
 
 bool BamReader::SetNumThreads(uint32_t numThreads) {
 	impl_->numThreads = numThreads;
-	if (IsOpen() && numThreads > 0 && !impl_->threadsStarted) {
-		if (0 != hts_set_threads(impl_->fp, static_cast<int>(numThreads))) {
-			return false;
-		}
-		impl_->threadsStarted = true;
-	}
-	return true;
+	return !IsOpen() || impl_->startThreads(numThreads);
 }
 
 uint32_t BamReader::GetNumThreads() const {

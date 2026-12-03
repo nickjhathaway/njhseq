@@ -67,7 +67,7 @@ SeqIOOptions::inFormats SeqIOOptions::getInFormat(const std::string & format){
 		in =  inFormats::FASTA;
 	} else if (format == "fastagz" || ".fasta.gz" == format || "fasta.gz" == format) {
 		in =  inFormats::FASTAGZ;
-	} else if (format == "bam") {
+	} else if (format == "bam" || format == "cram") {
 		in =  inFormats::BAM;
 	} else if (format == "fastaQual") {
 		in =  inFormats::FASTAQUAL;
@@ -129,7 +129,7 @@ SeqIOOptions::inFormats SeqIOOptions::getInFormatFromFnpExcludePaired(const bfs:
 		in =  inFormats::FASTA;
 	} else if (njh::endsWith(fnpStr, ".fasta.gz") || njh::endsWith(fnpStr, ".fa.gz")|| njh::endsWith(fnpStr, ".fna.gz")) {
 		in =  inFormats::FASTAGZ;
-	} else if (njh::endsWith(fnpStr, ".bam")) {
+	} else if (njh::endsWith(fnpStr, ".bam") || njh::endsWith(fnpStr, ".cram")) {
 		in =  inFormats::BAM;
 	} else if (njh::endsWith(fnpStr, ".sff.txt")) {
 		in =  inFormats::SFFTXT;
@@ -162,7 +162,7 @@ SeqIOOptions::inFormats SeqIOOptions::getInFormatFromFnp(const bfs::path & fnp){
 		in =  inFormats::FASTA;
 	} else if (njh::endsWith(fnpStr, ".fasta.gz") || njh::endsWith(fnpStr, ".fa.gz")|| njh::endsWith(fnpStr, ".fna.gz")) {
 		in =  inFormats::FASTAGZ;
-	} else if (njh::endsWith(fnpStr, ".bam")) {
+	} else if (njh::endsWith(fnpStr, ".bam") || njh::endsWith(fnpStr, ".cram")) {
 		in =  inFormats::BAM;
 	} else if (njh::endsWith(fnpStr, ".sff.txt")) {
 		in =  inFormats::SFFTXT;
@@ -198,7 +198,7 @@ SeqIOOptions::outFormats SeqIOOptions::getOutFormatFromFnp(const bfs::path & fnp
 		out =  outFormats::FASTA;
 	} else if (njh::endsWith(fnpStr, ".fasta.gz") || njh::endsWith(fnpStr, ".fa.gz")|| njh::endsWith(fnpStr, ".fna.gz")) {
 		out =  outFormats::FASTAGZ;
-	} else if (njh::endsWith(fnpStr, ".bam")) {
+	} else if (njh::endsWith(fnpStr, ".bam") || njh::endsWith(fnpStr, ".cram")) {
 		out =  outFormats::FASTQ;
 	} else if (njh::endsWith(fnpStr, ".sff.txt")) {
 		out =  outFormats::FASTQ;
@@ -227,7 +227,7 @@ SeqIOOptions::outFormats SeqIOOptions::getOutFormatFromFnpExcludePaired(const bf
 		out =  outFormats::FASTA;
 	} else if (njh::endsWith(fnpStr, ".fasta.gz") || njh::endsWith(fnpStr, ".fa.gz")|| njh::endsWith(fnpStr, ".fna.gz")) {
 		out =  outFormats::FASTAGZ;
-	} else if (njh::endsWith(fnpStr, ".bam")) {
+	} else if (njh::endsWith(fnpStr, ".bam") || njh::endsWith(fnpStr, ".cram")) {
 		out =  outFormats::FASTQ;
 	} else if (njh::endsWith(fnpStr, ".sff.txt")) {
 		out =  outFormats::FASTQ;

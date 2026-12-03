@@ -8,9 +8,11 @@
 
 #include <htslib/sam.h>
 
+#include <future>
 #include <thread>
 
 #include "njhseq/BamUtils.h"
+#include "njhseq/IO/SeqIO/SeqInput.hpp"
 
 using namespace htsTest;
 
@@ -186,6 +188,148 @@ TEST_CASE("njhseq::BamReader::GetNextAlignmentCore fills the core fields and lea
 	}
 	REQUIRE_FALSE(coreNames.empty());
 	REQUIRE(coreNames == fullNames);
+}
+
+TEST_CASE("njhseq::genCigarStr writes the CIGAR in SAM order", "[hts][BamUtils]") {
+	TempDir tmp;
+	const auto alns = readAllHts(writeExampleBam(tmp.dir_));
+	REQUIRE(njhseq::genCigarStr(byName(alns, "indel")) == "3S7M2I3M1D4M");
+	REQUIRE(njhseq::genCigarStr(byName(alns, "spliced")) == "5M100N5M");
+	REQUIRE(njhseq::genCigarStr(byName(alns, "unmapped")) == "*");
+}
+
+TEST_CASE("njhseq::BamReader throws on a truncated file instead of reporting the end, and so does SeqInput", "[hts][BamReader]") {
+	TempDir tmp;
+	// big enough to span several compressed blocks, so a cut-off copy still has its header
+	const auto bamFnp = tmp.dir_ / "big.bam";
+	{
+		njhseq::BamReader reader;
+		REQUIRE(reader.Open(writeExampleBam(tmp.dir_).string()));
+		std::vector<njhseq::BamAlignment> alns;
+		njhseq::BamAlignment aln;
+		while (reader.GetNextAlignment(aln)) {
+			alns.emplace_back(aln);
+		}
+		njhseq::BamWriter writer;
+		REQUIRE(writer.Open(bamFnp.string(), reader.GetHeader(), reader.GetReferenceData()));
+		for (uint32_t copy = 0; copy < 3000; ++copy) {
+			for (const auto & a : alns) {
+				REQUIRE(writer.SaveAlignment(a));
+			}
+		}
+		writer.Close();
+	}
+	{
+		njhseq::BamReader reader;
+		REQUIRE(reader.Open(bamFnp.string()));
+		njhseq::BamAlignment aln;
+		while (reader.GetNextAlignment(aln)) {
+		}
+		REQUIRE(reader.GetErrorString().empty());  // a normal end
+	}
+	// drop the 28-byte end-of-file block and the end of the last record block, as a copy cut off
+	// mid-transfer would; the header is in its own block, so it still opens
+	std::string bytes;
+	{
+		std::ifstream in(bamFnp.string(), std::ios::binary);
+		bytes.assign((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+	}
+	const auto truncFnp = tmp.dir_ / "truncated.bam";
+	{
+		std::ofstream out(truncFnp.string(), std::ios::binary);
+		out.write(bytes.data(), static_cast<std::streamsize>(bytes.size() - 40));
+	}
+	for (const bool core : {false, true}) {
+		njhseq::BamReader reader;
+		REQUIRE(reader.Open(truncFnp.string()));
+		njhseq::BamAlignment aln;
+		uint32_t count = 0;
+		REQUIRE_THROWS_AS(([&]() {
+			while (core ? reader.GetNextAlignmentCore(aln) : reader.GetNextAlignment(aln)) {
+				++count;
+			}
+		}()), std::runtime_error);
+		REQUIRE(count > 0);  // the records before the cut were read
+		REQUIRE_FALSE(reader.GetErrorString().empty());
+	}
+
+	njhseq::SeqInput seqReader(njhseq::SeqIOOptions(truncFnp, njhseq::SeqIOOptions::inFormats::BAM));
+	seqReader.openIn();
+	njhseq::seqInfo seq;
+	REQUIRE_THROWS(([&]() {
+		while (seqReader.readNextRead(seq)) {
+		}
+	}()));
+}
+
+TEST_CASE("njhseq::BamReader reads a cut-off BAM by region with threads without hanging", "[hts][BamReader]") {
+	// once htslib's threaded read-ahead reaches a cut-off last block, a later index seek either hangs
+	// or fails on a region that is intact (both seen, timing dependent), so BamReader reads files
+	// missing the end-of-file block without threads
+	TempDir tmp;
+	const auto bamFnp = tmp.dir_ / "sortedBig.bam";
+	{
+		njhseq::BamReader reader;
+		REQUIRE(reader.Open(writeExampleBam(tmp.dir_).string()));
+		njhseq::BamWriter writer;
+		REQUIRE(writer.Open(bamFnp.string(), reader.GetHeader(), reader.GetReferenceData()));
+		njhseq::BamAlignment aln;
+		while (reader.GetNextAlignment(aln)) {
+			for (uint32_t copy = 0; copy < 3000; ++copy) {  // copies kept together, so still sorted
+				REQUIRE(writer.SaveAlignment(aln));
+			}
+		}
+		writer.Close();
+	}
+	REQUIRE(0 == sam_index_build(bamFnp.string().c_str(), 0));
+	std::string bytes;
+	{
+		std::ifstream in(bamFnp.string(), std::ios::binary);
+		bytes.assign((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+	}
+	const auto truncFnp = tmp.dir_ / "sortedTruncated.bam";
+	{
+		std::ofstream out(truncFnp.string(), std::ios::binary);
+		out.write(bytes.data(), static_cast<std::streamsize>(bytes.size() - 40));
+	}
+	bfs::copy_file(bfs::path(bamFnp.string() + ".bai"), bfs::path(truncFnp.string() + ".bai"));
+
+	for (const auto & fnp : {bamFnp, truncFnp}) {
+		auto done = std::make_shared<std::promise<std::string>>();
+		auto result = done->get_future();
+		// run on its own thread so a hang fails the test instead of stopping the run; the thread is
+		// left behind if it does hang
+		std::thread([fnp, done]() {
+			std::string outcome = "finished";
+			try {
+				njhseq::BamReader reader;
+				reader.SetNumThreads(2);
+				if (!reader.Open(fnp.string()) || !reader.LocateIndex()) {
+					outcome = "could not open";
+				} else {
+					njhseq::BamAlignment aln;
+					// twice, so that seeks back to chr1 follow the read-ahead into the cut-off block
+					for (uint32_t pass = 0; pass < 2; ++pass) {
+						for (uint32_t refId = 0; refId < reader.GetReferenceCount(); ++refId) {
+							for (uint32_t start = 0; start < reader.GetReferenceData()[refId].RefLength; start += 10) {
+								if (!reader.SetRegion(refId, start, refId, start + 10)) {
+									outcome = "could not set region";
+								}
+								while (reader.GetNextAlignment(aln)) {
+								}
+							}
+						}
+					}
+				}
+			} catch (const std::exception & e) {
+				outcome = "threw";
+			}
+			done->set_value(outcome);
+		}).detach();
+		REQUIRE(std::future_status::ready == result.wait_for(std::chrono::seconds(60)));
+		// the mapped records are all before the cut, so only the end-of-file block is missing
+		CHECK(result.get() == "finished");
+	}
 }
 
 TEST_CASE("njhseq::BamReader reads the references and header", "[hts][BamReader]") {
@@ -437,6 +581,46 @@ TEST_CASE("njhseq::BamReader decompression threads: default on the main thread, 
 	for (size_t pos = 0; pos < plain.size(); ++pos) {
 		requireSameRecord(plain[pos], threaded[pos]);
 	}
+}
+
+TEST_CASE("njhseq::BamWriter compression threads: default on the main thread, none on workers, same bytes", "[hts][BamWriter]") {
+	{
+		njhseq::BamWriter writer;
+		REQUIRE(writer.GetNumThreads() == njhseq::BamWriter::GetDefaultNumThreads());
+	}
+	uint32_t onWorker = 99;
+	std::thread worker([&onWorker]() {
+		njhseq::BamWriter writer;
+		onWorker = writer.GetNumThreads();
+	});
+	worker.join();
+	REQUIRE(onWorker == 0);
+
+	TempDir tmp;
+	const auto bamFnp = writeExampleBam(tmp.dir_);
+	njhseq::BamReader reader;
+	REQUIRE(reader.Open(bamFnp.string()));
+	std::vector<njhseq::BamAlignment> alns;
+	njhseq::BamAlignment aln;
+	while (reader.GetNextAlignment(aln)) {
+		alns.emplace_back(aln);
+	}
+	const auto writeWith = [&](uint32_t threads) {
+		const auto outFnp = tmp.dir_ / ("threads" + std::to_string(threads) + ".bam");
+		njhseq::BamWriter writer;
+		writer.SetNumThreads(threads);
+		REQUIRE(writer.Open(outFnp.string(), reader.GetHeader(), reader.GetReferenceData()));
+		for (const auto & a : alns) {
+			REQUIRE(writer.SaveAlignment(a));
+		}
+		writer.Close();
+		REQUIRE(writer.GetErrorString().empty());
+		std::ifstream in(outFnp.string(), std::ios::binary);
+		return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+	};
+	const auto plain = writeWith(0);
+	REQUIRE_FALSE(plain.empty());
+	REQUIRE(writeWith(4) == plain);
 }
 
 TEST_CASE("njhseq::BamWriter writes changed records and SAM text", "[hts][BamWriter]") {

@@ -1248,7 +1248,7 @@ BamExtractor::BamExtractSeqsResultsAlns BamExtractor::extractReadsFromBamRegionA
 						if(searchIn && bAlnIn){
 							if (bAln.RefID == search->RefID
 									&& bAln.IsReverseStrand() != search->IsReverseStrand()
-									&& std::abs(bAln.InsertSize) < insertLengthCutOff_) {
+									&& static_cast<uint32_t>(std::abs(bAln.InsertSize)) < insertLengthCutOff_) {
 								++ret.pairedReads_;
 								if (bAln.IsFirstMate()) {
 									ret.pairs_.emplace_back(bAln, *search);
@@ -1257,7 +1257,7 @@ BamExtractor::BamExtractSeqsResultsAlns BamExtractor::extractReadsFromBamRegionA
 								}
 							} else {
 								if (bAln.IsReverseStrand() != search->IsReverseStrand()
-										&& std::abs(bAln.InsertSize) < insertLengthCutOff_) {
+										&& static_cast<uint32_t>(std::abs(bAln.InsertSize)) < insertLengthCutOff_) {
 									++ret.inverse_;
 									if (bAln.IsFirstMate()) {
 										ret.inversePairs_.emplace_back(bAln, *search);
@@ -2477,7 +2477,7 @@ BamExtractor::ExtractedFilesOpts BamExtractor::extractReadsFromBamToSameOrientat
 								}
 							}else{
 								//test for concordant
-								if (bAln.RefID == search->RefID && std::abs(bAln.InsertSize) < insertLengthCutOff_) {
+								if (bAln.RefID == search->RefID && static_cast<uint32_t>(std::abs(bAln.InsertSize)) < insertLengthCutOff_) {
 									++ret.pairedReads_;
 									if (bAln.IsFirstMate()) {
 										mappedPairWriter.openWrite(PairedRead(bAlnSeq, searchSeq, false));
@@ -2742,7 +2742,7 @@ BamExtractor::ExtractedFilesOpts BamExtractor::extractReadsFromBamWrite(
 						if (bAln.IsMapped() && search->IsMapped()) {
 							//test for concordant
 							if (bAln.RefID == search->RefID
-									&& std::abs(bAln.InsertSize) < insertLengthCutOff_) {
+									&& static_cast<uint32_t>(std::abs(bAln.InsertSize)) < insertLengthCutOff_) {
 								if(bAln.IsReverseStrand() != search->IsReverseStrand()){
 									++ret.pairedReads_;
 									if (bAln.IsFirstMate()) {
@@ -2806,7 +2806,7 @@ BamExtractor::ExtractedFilesOpts BamExtractor::extractReadsFromBamWrite(
 						//to make it here at least one of alignments had to have mapped
 					} else {
 						if (bAln.RefID == search->RefID
-								&& std::abs(bAln.InsertSize) < insertLengthCutOff_) {
+								&& static_cast<uint32_t>(std::abs(bAln.InsertSize)) < insertLengthCutOff_) {
 							if(bAln.IsReverseStrand() != search->IsReverseStrand()){
 								++ret.pairedReads_;
 								if (bAln.IsFirstMate()) {

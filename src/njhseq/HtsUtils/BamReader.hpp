@@ -93,7 +93,9 @@ public:
 	bool ClearRegion();
 
 	/**@brief Read the next alignment
-	 * @return false at the end of the file or region, or on an error (see GetErrorString())
+	 * @return false at the end of the file or region (or if no file is open)
+	 * @throws std::runtime_error if the file can't be read (truncated or corrupt, a CRAM whose
+	 * reference can't be found); BamTools returned false here, so a damaged file looked complete
 	 */
 	bool GetNextAlignment(BamAlignment & aln);
 	/**@brief Read the next alignment without its sequence, qualities and tags (faster)
@@ -102,7 +104,8 @@ public:
 	 * mate fields, insert size, Filename). QueryBases, Qualities and TagData are left empty, so
 	 * GetAlignedBases(), GetTag() and bamAlnToSeqInfo() give nothing, and the record must not be
 	 * written with BamWriter. Unlike BamTools there is no BuildCharData(): use GetNextAlignment
-	 * when those fields are needed. (BamTools also left Name empty here.)
+	 * when those fields are needed. (BamTools also left Name empty here.) Throws on read errors
+	 * like GetNextAlignment.
 	 */
 	bool GetNextAlignmentCore(BamAlignment & aln);
 
@@ -123,7 +126,8 @@ public:
 	/**@brief Use extra threads for decompression
 	 *
 	 * Takes effect now if the file is open and has no decompression threads yet, otherwise at the
-	 * next Open().
+	 * next Open(). A BAM missing its end-of-file block (probably cut off) is always read without
+	 * them: htslib's threaded reader can hang seeking in such a file.
 	 *
 	 * @param numThreads threads in addition to the calling thread, 0 for none
 	 */
@@ -133,7 +137,8 @@ public:
 	uint32_t GetNumThreads() const;
 	/**@brief Extra decompression threads for readers made on the main thread from now on
 	 *
-	 * 2 unless the environment variable NJHSEQ_BAM_THREADS is set when the program starts
+	 * 2 unless the environment variable NJHSEQ_BAM_THREADS is set when the program starts (it sets
+	 * BamWriter's default too, so NJHSEQ_BAM_THREADS=0 turns off htslib threads everywhere)
 	 */
 	static uint32_t GetDefaultNumThreads();
 	static void SetDefaultNumThreads(uint32_t numThreads);

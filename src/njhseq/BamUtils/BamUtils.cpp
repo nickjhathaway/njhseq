@@ -52,12 +52,16 @@ uint32_t getSoftClipAmount(const BamAlignment & bAln){
 }
 
 std::string genCigarStr(const BamAlignment & baln){
+	// SAM order, length then operation (e.g. 7M1I19M); "*" when there is no CIGAR, as SAM writes it
+	if(baln.CigarData.empty()){
+		return "*";
+	}
 	std::string ret;
 	for(const auto & cig : baln.CigarData){
-		ret += njh::pasteAsStr(cig.Type, cig.Length);
+		ret += njh::pasteAsStr(cig.Length, cig.Type);
 	}
 	return ret;
-};
+}
 
 
 
@@ -289,7 +293,7 @@ void loadBamIndexThrow(BamReader & bReader, const std::string & funcName){
 	if(!bReader.LocateIndex()){
 		std::stringstream ss;
 		ss << "Error in " << funcName << ": can't find index for " << bReader.GetFilename() << "\n";
-		ss << "Should be " << bReader.GetFilename() << ".bai" << "\n";
+		ss << "Should be " << bReader.GetFilename() << ".bai or .csi (BAM) or .crai (CRAM)" << "\n";
 		ss << bReader.GetErrorString() << "\n";
 		throw std::runtime_error{ss.str()};
 	}
@@ -405,7 +409,7 @@ void checkBamFilesForIndexesAndAbilityToOpen(const std::vector<bfs::path> & bamF
 					currentFail = true;
 				}else if(!bReader.LocateIndex()){
 					current_ss << "Error: can't find index for " << bReader.GetFilename() << "\n";
-					current_ss << "Should be " << bReader.GetFilename() << ".bai" << "\n";
+					current_ss << "Should be " << bReader.GetFilename() << ".bai or .csi (BAM) or .crai (CRAM)" << "\n";
 					currentFail = true;
 				}
 			}
@@ -442,7 +446,7 @@ void checkBamFilesForIndexesAndAbilityToOpen(const std::vector<bfs::path> & bamF
 				fail = true;
 			}else if(!bReader.LocateIndex()){
 				ss << "Error: can't find index for " << bReader.GetFilename() << "\n";
-				ss << "Should be " << bReader.GetFilename() << ".bai" << "\n";
+				ss << "Should be " << bReader.GetFilename() << ".bai or .csi (BAM) or .crai (CRAM)" << "\n";
 				fail = true;
 			}
 		}

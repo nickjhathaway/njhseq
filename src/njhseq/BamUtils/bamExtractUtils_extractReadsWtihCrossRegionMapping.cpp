@@ -837,7 +837,7 @@ BamExtractor::ExtractedFilesOpts BamExtractor::extractReadsWtihCrossRegionMappin
 
 
 					if(bAln.IsMapped() && search->IsMapped()){
-						if(bAln.RefID == search->RefID && std::abs(bAln.InsertSize) < insertLengthCutOff_){
+						if(bAln.RefID == search->RefID && static_cast<uint32_t>(std::abs(bAln.InsertSize)) < insertLengthCutOff_){
 							//concordant mapping to the current region, re-orient
 							if (searchAllFilters && balnAllFilters) {
 								if(bAlnPassSoftClipAmount && searchPassSoftClipAmount){
