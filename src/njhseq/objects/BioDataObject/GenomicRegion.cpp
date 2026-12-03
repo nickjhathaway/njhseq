@@ -449,7 +449,7 @@ double GenomicRegion::getPercInRegion(const BamAlignment & bAln,
 	if (chrom_ != chrom) {
 		return 0;
 	}
-	if(0 == bAln.AlignedBases.size()){
+	if(0 == bAln.GetAlignedBasesLength()){
 		return 0;
 	}
 
@@ -482,10 +482,10 @@ double GenomicRegion::getPercInRegion(const BamAlignment & bAln,
 
 		double basesInRegion = end - start;
 //		std::cout << "basesInRegion: " << basesInRegion << std::endl;
-//		std::cout << "std::min<uint64_t>(bAln.AlignedBases.size(), getLen()): " << std::min<uint64_t>(bAln.AlignedBases.size(), getLen()) << std::endl;
+//		std::cout << "std::min<uint64_t>(bAln.GetAlignedBasesLength(), getLen()): " << std::min<uint64_t>(bAln.GetAlignedBasesLength(), getLen()) << std::endl;
 //		std::cout << njh::bashCT::reset;
 
-		return basesInRegion / std::min<uint64_t>(bAln.AlignedBases.size(), getLen());
+		return basesInRegion / std::min<uint64_t>(bAln.GetAlignedBasesLength(), getLen());
 	}else{
 //		std::cout << njh::bashCT::reset;
 

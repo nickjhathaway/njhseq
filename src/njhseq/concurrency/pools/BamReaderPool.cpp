@@ -55,6 +55,9 @@ void BamReaderPool::openBamFile(const bfs::path& file) {
 	if (!open_) {
 		// try to open all readers
 		for (BamReader& reader : readers_) {
+			// several readers means several worker threads, which already use the threads the program
+			// was given, so no extra decompression threads; a pool of one gets the usual default
+			reader.SetNumThreads(1 == readers_.size() ? BamReader::GetDefaultNumThreads() : 0);
 			if (!reader.Open(file.c_str())) {
 				throw BamReaderPoolException(
 						"Unable to open BAM file " + file.string() + ":\n\t"

@@ -8,6 +8,8 @@
 
 #include <htslib/sam.h>
 
+#include <thread>
+
 #include "njhseq/BamUtils.h"
 
 using namespace htsTest;
@@ -40,7 +42,7 @@ TEST_CASE("njhseq::BamReader fills every field the way BamTools does", "[hts][Ba
 	REQUIRE(span90.Position == 90);
 	REQUIRE(span90.Length == 30);
 	REQUIRE(span90.QueryBases == bases(30));
-	REQUIRE(span90.AlignedBases == bases(30));
+	REQUIRE(span90.GetAlignedBases() == bases(30));
 	REQUIRE(span90.GetQualitiesString() == quals(30));
 	REQUIRE(span90.HasQualities());
 	REQUIRE(span90.Qualities.front() == static_cast<uint8_t>('#' - 33));  // raw score, no +33
@@ -64,7 +66,7 @@ TEST_CASE("njhseq::BamReader fills every field the way BamTools does", "[hts][Ba
 	const std::string indelBases = bases(19);
 	REQUIRE(indel.IsReverseStrand());
 	REQUIRE(indel.CigarData == std::vector<njhseq::CigarOp> { { 'S', 3 }, { 'M', 7 }, { 'I', 2 }, { 'M', 3 }, { 'D', 1 }, { 'M', 4 } });
-	REQUIRE(indel.AlignedBases == indelBases.substr(3, 7) + indelBases.substr(10, 2) + indelBases.substr(12, 3) + "-" + indelBases.substr(15, 4));
+	REQUIRE(indel.GetAlignedBases() == indelBases.substr(3, 7) + indelBases.substr(10, 2) + indelBases.substr(12, 3) + "-" + indelBases.substr(15, 4));
 	REQUIRE(indel.GetEndPosition() == 125);
 	REQUIRE(indel.GetEndPosition(true, false) == 127);
 
@@ -73,7 +75,7 @@ TEST_CASE("njhseq::BamReader fills every field the way BamTools does", "[hts][Ba
 	REQUIRE(sec.Length == 0);
 	REQUIRE(sec.QueryBases.empty());
 	REQUIRE(sec.Qualities.empty());
-	REQUIRE(sec.AlignedBases.empty());
+	REQUIRE(sec.GetAlignedBases().empty());
 	REQUIRE(sec.IsSecondary());
 	REQUIRE_FALSE(sec.IsPrimaryAlignment());
 
@@ -98,19 +100,19 @@ TEST_CASE("njhseq::BamReader fills every field the way BamTools does", "[hts][Ba
 	REQUIRE(placed.RefID == 0);
 	REQUIRE(placed.Position == 150);
 	REQUIRE(placed.CigarData.empty());
-	REQUIRE(placed.AlignedBases.empty());
+	REQUIRE(placed.GetAlignedBases().empty());
 	REQUIRE(placed.GetEndPosition() == 150);
 
 	const auto & spliced = byName(alns, "spliced");
-	REQUIRE(spliced.AlignedBases == bases(10).substr(0, 5) + std::string(100, 'N') + bases(10).substr(5));
+	REQUIRE(spliced.GetAlignedBases() == bases(10).substr(0, 5) + std::string(100, 'N') + bases(10).substr(5));
 	REQUIRE(spliced.GetEndPosition() == 270);
 
 	const auto & padded = byName(alns, "padded");
-	REQUIRE(padded.AlignedBases == bases(4).substr(0, 2) + "*" + bases(4).substr(2));
+	REQUIRE(padded.GetAlignedBases() == bases(4).substr(0, 2) + "*" + bases(4).substr(2));
 	REQUIRE(padded.GetEndPosition() == 304);
 
 	const auto & eqx = byName(alns, "eqx");
-	REQUIRE(eqx.AlignedBases == bases(10));
+	REQUIRE(eqx.GetAlignedBases() == bases(10));
 	REQUIRE(eqx.GetEndPosition() == 320);
 
 	const auto & chr2read = byName(alns, "chr2read");
@@ -122,6 +124,68 @@ TEST_CASE("njhseq::BamReader fills every field the way BamTools does", "[hts][Ba
 	REQUIRE(unmapped.Position == njhseq::BamAlignment::NoPosition);
 	REQUIRE_FALSE(unmapped.IsMapped());
 	REQUIRE(unmapped.QueryBases == bases(5));
+}
+
+TEST_CASE("njhseq::BamAlignment builds AlignedBases on demand and its length from the CIGAR alone", "[hts][BamAlignment]") {
+	TempDir tmp;
+	const auto alns = readAllHts(writeExampleBam(tmp.dir_));
+	for (const auto & aln : alns) {
+		INFO("read " << aln.Name);
+		REQUIRE(aln.GetAlignedBasesLength() == aln.GetAlignedBases().size());
+	}
+	REQUIRE(byName(alns, "spliced").GetAlignedBasesLength() == 110);
+	njhseq::BamAlignment bad = byName(alns, "span90");
+	bad.CigarData.front().Type = 'Q';
+	REQUIRE_THROWS(bad.GetAlignedBases());
+}
+
+TEST_CASE("njhseq::BamReader::GetNextAlignmentCore fills the core fields and leaves sequence, qualities and tags empty", "[hts][BamReader]") {
+	TempDir tmp;
+	const auto bamFnp = writeExampleBam(tmp.dir_);
+	const auto full = readAllHts(bamFnp);
+	njhseq::BamReader reader;
+	REQUIRE(reader.Open(bamFnp.string()));
+	// one record reused for every read, as callers do, so nothing may carry over from the previous read
+	njhseq::BamAlignment aln;
+	size_t pos = 0;
+	while (reader.GetNextAlignmentCore(aln)) {
+		REQUIRE(pos < full.size());
+		const auto & expected = full[pos];
+		INFO("read " << expected.Name);
+		REQUIRE(aln.Name == expected.Name);
+		REQUIRE(aln.Length == expected.Length);
+		REQUIRE(aln.RefID == expected.RefID);
+		REQUIRE(aln.Position == expected.Position);
+		REQUIRE(aln.Bin == expected.Bin);
+		REQUIRE(aln.MapQuality == expected.MapQuality);
+		REQUIRE(aln.AlignmentFlag == expected.AlignmentFlag);
+		REQUIRE(aln.CigarData == expected.CigarData);
+		REQUIRE(aln.MateRefID == expected.MateRefID);
+		REQUIRE(aln.MatePosition == expected.MatePosition);
+		REQUIRE(aln.InsertSize == expected.InsertSize);
+		REQUIRE(aln.GetEndPosition() == expected.GetEndPosition());
+		REQUIRE(aln.QueryBases.empty());
+		REQUIRE(aln.Qualities.empty());
+		REQUIRE(aln.TagData.empty());
+		++pos;
+	}
+	REQUIRE(pos == full.size());
+
+	// regions: the same reads as the full read, and a full read after a core read refills everything
+	REQUIRE(reader.LocateIndex());
+	REQUIRE(reader.SetRegion(0, 100, 0, 200));
+	std::vector<std::string> coreNames;
+	while (reader.GetNextAlignmentCore(aln)) {
+		coreNames.emplace_back(aln.Name);
+	}
+	REQUIRE(reader.SetRegion(0, 100, 0, 200));
+	std::vector<std::string> fullNames;
+	while (reader.GetNextAlignment(aln)) {
+		fullNames.emplace_back(aln.Name);
+		REQUIRE(aln.QueryBases.size() == static_cast<size_t>(aln.Length));
+	}
+	REQUIRE_FALSE(coreNames.empty());
+	REQUIRE(coreNames == fullNames);
 }
 
 TEST_CASE("njhseq::BamReader reads the references and header", "[hts][BamReader]") {
@@ -322,6 +386,57 @@ TEST_CASE("njhseq::bamAlnToSeqInfo uses the raw scores and gives 40 when there a
 	const auto noqual = njhseq::bamAlnToSeqInfo(byName(alns, "noqual"), true);
 	REQUIRE(noqual.seq_ == bases(8));
 	REQUIRE(noqual.qual_ == std::vector<uint8_t>(8, 40));
+}
+
+TEST_CASE("njhseq::BamReader decompression threads: default on the main thread, none on workers, same records", "[hts][BamReader]") {
+	// NJHSEQ_BAM_THREADS can change the default, so compare against it rather than 2
+	{
+		njhseq::BamReader reader;
+		REQUIRE(reader.GetNumThreads() == njhseq::BamReader::GetDefaultNumThreads());
+	}
+	uint32_t onWorker = 99;
+	std::thread worker([&onWorker]() {
+		njhseq::BamReader reader;
+		onWorker = reader.GetNumThreads();
+	});
+	worker.join();
+	REQUIRE(onWorker == 0);
+
+	const auto before = njhseq::BamReader::GetDefaultNumThreads();
+	njhseq::BamReader::SetDefaultNumThreads(3);
+	{
+		njhseq::BamReader reader;
+		REQUIRE(reader.GetNumThreads() == 3);
+	}
+	njhseq::BamReader::SetDefaultNumThreads(before);
+
+	TempDir tmp;
+	const auto bamFnp = writeExampleBam(tmp.dir_);
+	const auto readAll = [&bamFnp](uint32_t threads) {
+		njhseq::BamReader reader;
+		reader.SetNumThreads(threads);
+		REQUIRE(reader.Open(bamFnp.string()));
+		REQUIRE(reader.GetNumThreads() == threads);
+		std::vector<njhseq::BamAlignment> ret;
+		njhseq::BamAlignment aln;
+		while (reader.GetNextAlignment(aln)) {
+			ret.emplace_back(aln);
+		}
+		// region reading with threads too
+		REQUIRE(reader.LocateIndex());
+		REQUIRE(reader.SetRegion(0, 100, 0, 200));
+		while (reader.GetNextAlignment(aln)) {
+			ret.emplace_back(aln);
+		}
+		return ret;
+	};
+	const auto plain = readAll(0);
+	const auto threaded = readAll(2);
+	REQUIRE(plain.size() == threaded.size());
+	REQUIRE(plain.size() > 14);
+	for (size_t pos = 0; pos < plain.size(); ++pos) {
+		requireSameRecord(plain[pos], threaded[pos]);
+	}
 }
 
 TEST_CASE("njhseq::BamWriter writes changed records and SAM text", "[hts][BamWriter]") {

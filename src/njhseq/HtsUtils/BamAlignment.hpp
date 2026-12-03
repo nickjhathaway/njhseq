@@ -100,7 +100,6 @@ public:
 	std::string Name;          //!< read name
 	int32_t Length = 0;        //!< length of the query sequence (0 when the record has no sequence)
 	std::string QueryBases;    //!< sequence as stored (reverse complemented for reverse strand alignments); empty when not stored
-	std::string AlignedBases;  //!< QueryBases laid out along the reference by the CIGAR: '-' deletions, '*' padding, 'N' skips, soft clips dropped
 	std::vector<uint8_t> Qualities;  //!< raw phred scores as the file stores them (no +33 offset); empty when the record has no qualities (0xFF in the file)
 	std::string TagData;       //!< raw BAM auxiliary data
 	uint32_t RefID = NoRefID;        //!< reference index, NoRefID when unplaced
@@ -205,10 +204,16 @@ public:
 	 */
 	std::string GetQualitiesString(uint8_t offset = 33) const;
 
-	/**@brief Fill AlignedBases from QueryBases and CigarData, as BamTools does
-	 * @return false if the CIGAR has an invalid operation
+	/**@brief QueryBases laid out along the reference by the CIGAR, what BamTools stored in AlignedBases
+	 *
+	 * Built from QueryBases and CigarData on each call (BamTools built it for every record read):
+	 * M/I/=/X copy query bases, D gives '-', P '*', N 'N', soft clips are dropped. Empty when there is
+	 * no sequence. Throws on an invalid CIGAR operation.
 	 */
-	bool buildAlignedBases();
+	std::string GetAlignedBases() const;
+	/**@brief GetAlignedBases().size() without building it: the M, I, =, X, D, P and N lengths, 0 when there is no sequence
+	 */
+	uint32_t GetAlignedBasesLength() const;
 
 private:
 	bool getNumericTag(const std::string & tag, double & value, bool & isFloat) const;

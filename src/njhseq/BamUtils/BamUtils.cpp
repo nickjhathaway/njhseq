@@ -347,7 +347,7 @@ void logAlnInfo(std::ostream & out, RefVector & refInfo,
 	out << indent << "refInfo[aln.RefID].RefName:     " << (aln.RefID < refInfo.size() ? refInfo[aln.RefID].RefName : std::string("*")) << std::endl;
 	out << indent << "aln.GetEndPosition():           " << BamAlignment::asFileValue(aln.GetEndPosition()) << std::endl;
 	out << indent << "aln.IsReverseStrand():          " << njh::colorBool(aln.IsReverseStrand()) << std::endl;
-	out << indent << "aln.AlignedBases.size():        " << aln.AlignedBases.size() << std::endl;
+	out << indent << "aln.AlignedBases.size():        " << aln.GetAlignedBasesLength() << std::endl;
 	out << indent << "aln.QueryBases.size():          " << aln.QueryBases.size() << std::endl;
 	out << indent << "aln.MatePosition:               " << BamAlignment::asFileValue(aln.MatePosition) << std::endl;
 	out << indent << "refInfo[aln.MateRefID].RefName: " << (aln.MateRefID < refInfo.size() ? refInfo[aln.MateRefID].RefName : std::string("*")) << std::endl;
@@ -357,25 +357,25 @@ void logAlnInfo(std::ostream & out, RefVector & refInfo,
 }
 
 void setBamFileRegionThrow(BamReader & bReader, const GenomicRegion & region){
-	auto refData = bReader.GetReferenceData();
-	std::unordered_map<std::string, uint32_t> refNameToId;
-	for (auto pos : iter::range(refData.size())) {
-		refNameToId[refData[pos].RefName] = pos;
-	}
-	if(!njh::in(region.chrom_,refNameToId)){
+	const uint32_t regionRefId = bReader.GetReferenceID(region.chrom_);
+	if(BamAlignment::NoRefID == regionRefId){
 		std::stringstream ss;
 		ss << "Error in " << __PRETTY_FUNCTION__ << std::endl;
 		ss << "Region: " << region.chrom_ << " not found in bam file" << std::endl;
-		ss << "Options are: " << njh::conToStr(getVectorOfMapKeys(refNameToId), ",") << std::endl;
+		VecStr names;
+		for (const auto & ref : bReader.GetReferenceData()) {
+			names.emplace_back(ref.RefName);
+		}
+		ss << "Options are: " << njh::conToStr(names, ",") << std::endl;
 		throw std::runtime_error { ss.str() };
 	}
-	if (!bReader.SetRegion(refNameToId.at(region.chrom_), region.start_,
-			refNameToId.at(region.chrom_), region.end_)) {
+	if (!bReader.SetRegion(regionRefId, region.start_,
+			regionRefId, region.end_)) {
 		std::stringstream ss;
 		ss << "Error in " << __PRETTY_FUNCTION__ << std::endl;
 		ss << bReader.GetErrorString() << std::endl;
 		ss << "Failed to set region" << std::endl;
-		ss << "Region: " << refNameToId.at(region.chrom_) << std::endl;
+		ss << "Region: " << region.chrom_ << " (" << regionRefId << ")" << std::endl;
 		ss << "Start: " << region.start_ << std::endl;
 		ss << "Stop: " << region.end_ << std::endl;
 		throw std::runtime_error { ss.str() };

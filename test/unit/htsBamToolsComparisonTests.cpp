@@ -34,7 +34,8 @@ void requireSame(const BamTools::BamAlignment & expected, const njhseq::BamAlign
 	REQUIRE(got.Name == expected.Name);
 	REQUIRE(got.Length == expected.Length);
 	REQUIRE(got.QueryBases == expected.QueryBases);
-	REQUIRE(got.AlignedBases == expected.AlignedBases);
+	REQUIRE(got.GetAlignedBases() == expected.AlignedBases);
+	REQUIRE(got.GetAlignedBasesLength() == expected.AlignedBases.size());
 	REQUIRE(bamToolsStyleQuals(got) == expected.Qualities);
 	REQUIRE(got.TagData == expected.TagData);
 	REQUIRE(got.RefID == expected.RefID);

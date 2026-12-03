@@ -11,8 +11,14 @@
  *  include long alignments BamTools missed (see SetRegion). Based on BamTools
  *  (https://github.com/pezmaster31/bamtools), see BamReader.cpp for its license.
  *
- *  One reader is not thread safe; give each thread its own reader (and use SetNumThreads for
- *  htslib's decompression threads).
+ *  One reader is not thread safe; give each thread its own reader.
+ *
+ *  Decompression threads: a reader made on the main thread starts with GetDefaultNumThreads()
+ *  extra htslib threads (2, which halves read time for whole files and region reads; set
+ *  NJHSEQ_BAM_THREADS or call SetDefaultNumThreads to change it). A reader made on any other
+ *  thread starts with none, since it is taken to be one of several workers already using the
+ *  threads the program was given; BamReaderPool readers also start with none. SetNumThreads
+ *  overrides either.
  */
 //
 // njhseq - A library for analyzing sequence data
@@ -90,7 +96,13 @@ public:
 	 * @return false at the end of the file or region, or on an error (see GetErrorString())
 	 */
 	bool GetNextAlignment(BamAlignment & aln);
-	/**@brief Same as GetNextAlignment; kept for code written against BamTools, every field is always filled
+	/**@brief Read the next alignment without its sequence, qualities and tags (faster)
+	 *
+	 * Fills Name, Length, CigarData and the fixed-size fields (positions, flags, mapping quality,
+	 * mate fields, insert size, Filename). QueryBases, Qualities and TagData are left empty, so
+	 * GetAlignedBases(), GetTag() and bamAlnToSeqInfo() give nothing, and the record must not be
+	 * written with BamWriter. Unlike BamTools there is no BuildCharData(): use GetNextAlignment
+	 * when those fields are needed. (BamTools also left Name empty here.)
 	 */
 	bool GetNextAlignmentCore(BamAlignment & aln);
 
@@ -109,14 +121,29 @@ public:
 	std::string GetErrorString() const;
 
 	/**@brief Use extra threads for decompression
+	 *
+	 * Takes effect now if the file is open and has no decompression threads yet, otherwise at the
+	 * next Open().
+	 *
 	 * @param numThreads threads in addition to the calling thread, 0 for none
 	 */
 	bool SetNumThreads(uint32_t numThreads);
+	/**@brief The extra decompression threads this reader uses (or will use at the next Open)
+	 */
+	uint32_t GetNumThreads() const;
+	/**@brief Extra decompression threads for readers made on the main thread from now on
+	 *
+	 * 2 unless the environment variable NJHSEQ_BAM_THREADS is set when the program starts
+	 */
+	static uint32_t GetDefaultNumThreads();
+	static void SetDefaultNumThreads(uint32_t numThreads);
 	/**@brief The reference FASTA (with a .fai) used to decode CRAM; call before or after Open
 	 */
 	bool SetReferenceFasta(const std::string & fastaFnp);
 
 private:
+	bool readNext(BamAlignment & aln, bool full);
+
 	struct Impl;
 	std::unique_ptr<Impl> impl_;
 };

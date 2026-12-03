@@ -152,7 +152,8 @@ inline void requireSameRecord(const njhseq::BamAlignment & expected, const njhse
 	REQUIRE(got.Name == expected.Name);
 	REQUIRE(got.Length == expected.Length);
 	REQUIRE(got.QueryBases == expected.QueryBases);
-	REQUIRE(got.AlignedBases == expected.AlignedBases);
+	REQUIRE(got.GetAlignedBases() == expected.GetAlignedBases());
+	REQUIRE(got.GetAlignedBasesLength() == expected.GetAlignedBasesLength());
 	REQUIRE(got.Qualities == expected.Qualities);
 	REQUIRE(got.TagData == expected.TagData);
 	REQUIRE(got.RefID == expected.RefID);

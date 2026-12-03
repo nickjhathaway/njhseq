@@ -51,6 +51,8 @@
 
 #include "BamAlignment.hpp"
 
+#include <stdexcept>
+
 #include <cstring>
 
 namespace njhseq {
@@ -201,12 +203,12 @@ std::string BamAlignment::GetQualitiesString(uint8_t offset) const {
 	return ret;
 }
 
-bool BamAlignment::buildAlignedBases() {
-	AlignedBases.clear();
+std::string BamAlignment::GetAlignedBases() const {
+	std::string ret;
 	if (QueryBases.empty() || "*" == QueryBases) {
-		return true;
+		return ret;
 	}
-	AlignedBases.reserve(QueryBases.size());
+	ret.reserve(GetAlignedBasesLength());
 	size_t queryPos = 0;
 	for (const auto & op : CigarData) {
 		switch (op.Type) {
@@ -214,28 +216,51 @@ bool BamAlignment::buildAlignedBases() {
 		case 'I':
 		case '=':
 		case 'X':
-			AlignedBases.append(QueryBases.substr(queryPos, op.Length));
+			ret.append(QueryBases, queryPos, op.Length);
 			queryPos += op.Length;
 			break;
 		case 'S':
 			queryPos += op.Length;
 			break;
 		case 'D':
-			AlignedBases.append(op.Length, '-');
+			ret.append(op.Length, '-');
 			break;
 		case 'P':
-			AlignedBases.append(op.Length, '*');
+			ret.append(op.Length, '*');
 			break;
 		case 'N':
-			AlignedBases.append(op.Length, 'N');
+			ret.append(op.Length, 'N');
 			break;
 		case 'H':
 			break;
 		default:
-			return false;
+			throw std::runtime_error(std::string(__PRETTY_FUNCTION__) + ", invalid CIGAR operation '" + op.Type + "' in " + Name);
 		}
 	}
-	return true;
+	return ret;
+}
+
+uint32_t BamAlignment::GetAlignedBasesLength() const {
+	if (QueryBases.empty() || "*" == QueryBases) {
+		return 0;
+	}
+	uint32_t ret = 0;
+	for (const auto & op : CigarData) {
+		switch (op.Type) {
+		case 'M':
+		case 'I':
+		case '=':
+		case 'X':
+		case 'D':
+		case 'P':
+		case 'N':
+			ret += op.Length;
+			break;
+		default:
+			break;
+		}
+	}
+	return ret;
 }
 
 size_t BamAlignment::findTag(const std::string & tag) const {

@@ -152,18 +152,21 @@ BamExtractor::BamExtractSeqsResults BamExtractor::extractReadsFromBamRegion(
 	loadBamIndexThrow(bReader);
 	auto refs = bReader.GetReferenceData();
 	BamAlnsCache alnCache;
-	auto refData = bReader.GetReferenceData();
-	std::unordered_map<std::string, uint32_t> refNameToId;
-	for (auto pos : iter::range(refData.size())) {
-		refNameToId[refData[pos].RefName] = pos;
+	const auto & refData = bReader.GetReferenceData();
+	const uint32_t regionRefId = bReader.GetReferenceID(region.chrom_);
+	if (BamAlignment::NoRefID == regionRefId) {
+		std::stringstream ss;
+		ss << "Error in " << __PRETTY_FUNCTION__ << std::endl;
+		ss << "Region: " << region.chrom_ << " not found in bam file" << std::endl;
+		throw std::runtime_error { ss.str() };
 	}
 
-	if (!bReader.SetRegion(refNameToId.at(region.chrom_), region.start_,
-			refNameToId.at(region.chrom_), region.end_)) {
+	if (!bReader.SetRegion(regionRefId, region.start_,
+			regionRefId, region.end_)) {
 		std::stringstream ss;
 		ss << bReader.GetErrorString() << std::endl;
 		ss << "Failed to set region" << std::endl;
-		ss << "Region: " << refNameToId.at(region.chrom_) << std::endl;
+		ss << "Region: " << region.chrom_ << " (" << regionRefId << ")" << std::endl;
 		ss << "Start: " << region.start_ << std::endl;
 		ss << "Stop: " << region.end_ << std::endl;
 		throw std::runtime_error { ss.str() };
@@ -271,10 +274,13 @@ void BamExtractor::writeExtractReadsFromBamRegion(
 	loadBamIndexThrow(bReader);
 	auto refs = bReader.GetReferenceData();
 	BamAlnsCache alnCache;
-	auto refData = bReader.GetReferenceData();
-	std::unordered_map<std::string, uint32_t> refNameToId;
-	for (auto pos : iter::range(refData.size())) {
-		refNameToId[refData[pos].RefName] = pos;
+	const auto & refData = bReader.GetReferenceData();
+	const uint32_t regionRefId = bReader.GetReferenceID(region.chrom_);
+	if (BamAlignment::NoRefID == regionRefId) {
+		std::stringstream ss;
+		ss << "Error in " << __PRETTY_FUNCTION__ << std::endl;
+		ss << "Region: " << region.chrom_ << " not found in bam file" << std::endl;
+		throw std::runtime_error { ss.str() };
 	}
 	//pair writer
 	SeqIOOptions outOptsPaired(outOpts.outFilename_,
@@ -285,12 +291,12 @@ void BamExtractor::writeExtractReadsFromBamRegion(
 			SeqIOOptions::outFormats::FASTQGZ, outOpts);
 	SeqOutput writer(outOptsSingle);
 
-	if (!bReader.SetRegion(refNameToId.at(region.chrom_), region.start_,
-			refNameToId.at(region.chrom_), region.end_)) {
+	if (!bReader.SetRegion(regionRefId, region.start_,
+			regionRefId, region.end_)) {
 		std::stringstream ss;
 		ss << bReader.GetErrorString() << std::endl;
 		ss << "Failed to set region" << std::endl;
-		ss << "Region: " << refNameToId.at(region.chrom_) << std::endl;
+		ss << "Region: " << region.chrom_ << " (" << regionRefId << ")" << std::endl;
 		ss << "Start: " << region.start_ << std::endl;
 		ss << "Stop: " << region.end_ << std::endl;
 		throw std::runtime_error { ss.str() };
@@ -385,10 +391,13 @@ BamExtractor::ExtractedFilesWithStichingOpts BamExtractor::writeExtractReadsFrom
 	loadBamIndexThrow(bReader);
 	auto refs = bReader.GetReferenceData();
 	BamAlnsCache alnCache;
-	auto refData = bReader.GetReferenceData();
-	std::unordered_map<std::string, uint32_t> refNameToId;
-	for (auto pos : iter::range(refData.size())) {
-		refNameToId[refData[pos].RefName] = pos;
+	const auto & refData = bReader.GetReferenceData();
+	const uint32_t regionRefId = bReader.GetReferenceID(region.chrom_);
+	if (BamAlignment::NoRefID == regionRefId) {
+		std::stringstream ss;
+		ss << "Error in " << __PRETTY_FUNCTION__ << std::endl;
+		ss << "Region: " << region.chrom_ << " not found in bam file" << std::endl;
+		throw std::runtime_error { ss.str() };
 	}
 	//pair writer
 	SeqIOOptions outOptsPaired = SeqIOOptions::genPairedOut(outOpts.outFilename_);
@@ -406,12 +415,12 @@ BamExtractor::ExtractedFilesWithStichingOpts BamExtractor::writeExtractReadsFrom
 			outOptsPaired.getSecondaryOutName());
 	ret.inUnpaired_ = SeqIOOptions::genFastqIn(
 			outOptsSingle.getPriamryOutName());
-	if (!bReader.SetRegion(refNameToId.at(region.chrom_), region.start_,
-			refNameToId.at(region.chrom_), region.end_)) {
+	if (!bReader.SetRegion(regionRefId, region.start_,
+			regionRefId, region.end_)) {
 		std::stringstream ss;
 		ss << bReader.GetErrorString() << std::endl;
 		ss << "Failed to set region" << std::endl;
-		ss << "Region: " << refNameToId.at(region.chrom_) << std::endl;
+		ss << "Region: " << region.chrom_ << " (" << regionRefId << ")" << std::endl;
 		ss << "Start: " << region.start_ << std::endl;
 		ss << "Stop: " << region.end_ << std::endl;
 		throw std::runtime_error { ss.str() };
@@ -663,11 +672,6 @@ void BamExtractor::writeExtractReadsFromBam(const bfs::path & bamFnp,
 	loadBamIndexThrow(bReader);
 	auto refs = bReader.GetReferenceData();
 	BamAlnsCache alnCache;
-	auto refData = bReader.GetReferenceData();
-	std::unordered_map<std::string, uint32_t> refNameToId;
-	for (auto pos : iter::range(refData.size())) {
-		refNameToId[refData[pos].RefName] = pos;
-	}
 	//pair writer
 	SeqIOOptions outOptsPaired(outOpts.outFilename_, SeqIOOptions::outFormats::FASTQPAIREDGZ, outOpts);
 	SeqOutput pairWriter(outOptsPaired);
@@ -800,11 +804,6 @@ void BamExtractor::writeExtractReadsFromBam(const bfs::path & bamFnp,
 	loadBamIndexThrow(bReader);
 	auto refs = bReader.GetReferenceData();
 	BamAlnsCache alnCache;
-	auto refData = bReader.GetReferenceData();
-	std::unordered_map<std::string, uint32_t> refNameToId;
-	for (auto pos : iter::range(refData.size())) {
-		refNameToId[refData[pos].RefName] = pos;
-	}
 	//pair writer
 	SeqIOOptions outOptsPaired(outOpts.outFilename_, SeqIOOptions::outFormats::FASTQPAIREDGZ, outOpts);
 	SeqOutput pairWriter(outOptsPaired);
@@ -1072,11 +1071,6 @@ BamExtractor::ExtractCounts BamExtractor::writeExtractReadsFromBamOnlyMapped(con
 	loadBamIndexThrow(bReader);
 	auto refs = bReader.GetReferenceData();
 	BamAlnsCache alnCache;
-	auto refData = bReader.GetReferenceData();
-	std::unordered_map<std::string, uint32_t> refNameToId;
-	for (auto pos : iter::range(refData.size())) {
-		refNameToId[refData[pos].RefName] = pos;
-	}
 	//pair writer
 	SeqIOOptions outOptsPaired(outOpts.outFilename_,
 			SeqIOOptions::outFormats::FASTQPAIRED, outOpts);
@@ -2932,7 +2926,7 @@ BamExtractor::ExtractedFilesOpts BamExtractor::writeUnMappedSeqsAndSmallAlnsWith
 
 //
 
-	while(bReader.GetNextAlignmentCore(bAln)){
+	while(bReader.GetNextAlignment(bAln)){
 		//skip secondary alignments
 		if (!bAln.IsPrimaryAlignment()) {
 			continue;
@@ -3163,7 +3157,7 @@ BamExtractor::ExtractedFilesOpts BamExtractor::writeUnMappedSeqsAndSmallAlnsWith
 			sortGRegionsByStart(orphanMateRegions);
 			for(const auto & reg : orphanMateRegions){
 				setBamFileRegionThrow(bReaderMateFinder, reg);
-				while (bReaderMateFinder.GetNextAlignmentCore(bAln)) {
+				while (bReaderMateFinder.GetNextAlignment(bAln)) {
 					//skip secondary alignments
 					if (!bAln.IsPrimaryAlignment()) {
 						continue;
@@ -3350,7 +3344,7 @@ BamExtractor::ExtractedFilesOpts BamExtractor::writeUnMappedSeqs(const SeqIOOpti
 	bWriter.Open(outBam.string(), bReader.GetHeader(), bReader.GetReferenceData());
 
 
-	while(bReader.GetNextAlignmentCore(bAln)){
+	while(bReader.GetNextAlignment(bAln)){
 
 		//skip secondary alignments
 		if (!bAln.IsPrimaryAlignment()) {
@@ -3453,11 +3447,7 @@ BamExtractor::ExtractedFilesOpts BamExtractor::extractReadsWtihCrossRegionMappin
 	loadBamIndexThrow(bReader);
 	auto refs = bReader.GetReferenceData();
 
-	auto refData = bReader.GetReferenceData();
-	std::unordered_map<std::string, uint32_t> refNameToId;
-	for (auto pos : iter::range(refData.size())) {
-		refNameToId[refData[pos].RefName] = pos;
-	}
+	const auto & refData = bReader.GetReferenceData();
 
 	auto outUnpaired = SeqIOOptions::genFastqOut(inOutOpts.out_.outFilename_);
 	outUnpaired.out_.transferOverwriteOpts(inOutOpts.out_);

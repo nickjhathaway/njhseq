@@ -159,7 +159,7 @@ template<>
 inline Json::Value toJson(const njhseq::BamAlignment & bAln){
 	Json::Value ret;
 	ret["class"] = njh::getTypeName(bAln);
-	ret["AlignedBases"] = njh::json::toJson(bAln.AlignedBases);
+	ret["AlignedBases"] = njh::json::toJson(bAln.GetAlignedBases());
 	ret["AlignmentFlag"] = njh::json::toJson(bAln.AlignmentFlag);
 	ret["Bin"] = njh::json::toJson(bAln.Bin);
 	ret["CigarData"] = njh::json::toJson(bAln.CigarData);

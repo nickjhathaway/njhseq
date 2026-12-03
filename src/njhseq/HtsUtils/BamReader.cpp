@@ -54,13 +54,37 @@
 #include <htslib/hts.h>
 #include <htslib/sam.h>
 
+#include <atomic>
+#include <cstdlib>
+#include <thread>
+#include <unordered_map>
+
 namespace njhseq {
 
 namespace {
 
+// static initialization runs on the main thread, before main()
+const std::thread::id mainThreadId = std::this_thread::get_id();
+
+uint32_t defaultNumThreadsFromEnv() {
+	const char * env = std::getenv("NJHSEQ_BAM_THREADS");
+	if (nullptr != env && '\0' != env[0]) {
+		try {
+			return static_cast<uint32_t>(std::stoul(env));
+		} catch (const std::exception &) {
+			// not a number, keep the default
+		}
+	}
+	return 2;
+}
+
+std::atomic<uint32_t> defaultNumThreads{defaultNumThreadsFromEnv()};
+
 /**@brief Fill a record from htslib's, the way BamTools fills its BamAlignment
  */
-void fillFromHts(const bam1_t * b, const std::string & filename, BamAlignment & aln) {
+/**@brief Name, CIGAR and the fixed-size fields, what GetNextAlignmentCore fills
+ */
+void fillCoreFromHts(const bam1_t * b, const std::string & filename, BamAlignment & aln) {
 	const auto & core = b->core;
 	aln.Name.assign(bam_get_qname(b));
 	aln.Length = core.l_qseq;
@@ -80,7 +104,12 @@ void fillFromHts(const bam1_t * b, const std::string & filename, BamAlignment & 
 	for (uint32_t i = 0; i < core.n_cigar; ++i) {
 		aln.CigarData.emplace_back(bam_cigar_opchr(cigar[i]), bam_cigar_oplen(cigar[i]));
 	}
+}
 
+/**@brief The fields GetNextAlignmentCore leaves empty: sequence, qualities and tags
+ */
+void fillCharDataFromHts(const bam1_t * b, BamAlignment & aln) {
+	const auto & core = b->core;
 	aln.QueryBases.clear();
 	aln.Qualities.clear();
 	if (core.l_qseq > 0) {
@@ -95,8 +124,6 @@ void fillFromHts(const bam1_t * b, const std::string & filename, BamAlignment & 
 			aln.Qualities.assign(qual, qual + core.l_qseq);
 		}
 	}
-	aln.buildAlignedBases();
-
 	const uint8_t * aux = bam_get_aux(b);
 	aln.TagData.assign(reinterpret_cast<const char *>(aux), bam_get_l_aux(b));
 }
@@ -113,6 +140,8 @@ struct BamReader::Impl {
 	std::string filename;
 	std::string error;
 	uint32_t numThreads = 0;
+	bool threadsStarted = false;  //!< hts_set_threads was called on the open file
+	std::unordered_map<std::string, uint32_t> refIds;  //!< reference name to index, built at Open
 	std::string refFasta;
 
 	bool regionSet = false;
@@ -147,7 +176,9 @@ struct BamReader::Impl {
 			sam_close(fp);
 			fp = nullptr;
 		}
+		threadsStarted = false;
 		refs.clear();
+		refIds.clear();
 	}
 
 	~Impl() {
@@ -157,6 +188,7 @@ struct BamReader::Impl {
 
 BamReader::BamReader() :
 		impl_(std::make_unique<Impl>()) {
+	impl_->numThreads = std::this_thread::get_id() == mainThreadId ? defaultNumThreads.load() : 0;
 }
 
 BamReader::~BamReader() = default;
@@ -172,10 +204,13 @@ bool BamReader::Open(const std::string & filename) {
 		impl_->error = "could not open " + filename;
 		return false;
 	}
-	if (impl_->numThreads > 0 && 0 != hts_set_threads(impl_->fp, static_cast<int>(impl_->numThreads))) {
-		impl_->error = "could not start decompression threads for " + filename;
-		impl_->close();
-		return false;
+	if (impl_->numThreads > 0) {
+		if (0 != hts_set_threads(impl_->fp, static_cast<int>(impl_->numThreads))) {
+			impl_->error = "could not start decompression threads for " + filename;
+			impl_->close();
+			return false;
+		}
+		impl_->threadsStarted = true;
 	}
 	if (!impl_->refFasta.empty() && 0 != hts_set_fai_filename(impl_->fp, impl_->refFasta.c_str())) {
 		impl_->error = "could not set reference " + impl_->refFasta + " for " + filename;
@@ -192,6 +227,7 @@ bool BamReader::Open(const std::string & filename) {
 	impl_->refs.reserve(nRef);
 	for (int32_t tid = 0; tid < nRef; ++tid) {
 		impl_->refs.emplace_back(sam_hdr_tid2name(impl_->hdr, tid), static_cast<uint32_t>(sam_hdr_tid2len(impl_->hdr, tid)));
+		impl_->refIds.emplace(impl_->refs.back().RefName, static_cast<uint32_t>(tid));
 	}
 	impl_->b = bam_init1();
 	return true;
@@ -275,7 +311,7 @@ bool BamReader::ClearRegion() {
 	return !hadIndex || LocateIndex();
 }
 
-bool BamReader::GetNextAlignment(BamAlignment & aln) {
+bool BamReader::readNext(BamAlignment & aln, bool full) {
 	if (!IsOpen()) {
 		impl_->error = "no file is open";
 		return false;
@@ -295,26 +331,38 @@ bool BamReader::GetNextAlignment(BamAlignment & aln) {
 			impl_->regionDone = impl_->regionSet;
 			return false;
 		}
-		fillFromHts(impl_->b, impl_->filename, aln);
-		if (!impl_->regionSet) {
-			return true;
-		}
-		// BamTools' region rule (BamRandomAccessController::AlignmentState)
-		if (aln.Position >= impl_->regionLeftPos) {
-			if (aln.Position >= impl_->regionRightPos) {
-				impl_->regionDone = true;
-				return false;
+		fillCoreFromHts(impl_->b, impl_->filename, aln);
+		bool keep = true;
+		if (impl_->regionSet) {
+			// BamTools' region rule (BamRandomAccessController::AlignmentState)
+			if (aln.Position >= impl_->regionLeftPos) {
+				if (aln.Position >= impl_->regionRightPos) {
+					impl_->regionDone = true;
+					return false;
+				}
+			} else {
+				keep = aln.GetEndPosition() > impl_->regionLeftPos;
 			}
-			return true;
 		}
-		if (aln.GetEndPosition() > impl_->regionLeftPos) {
+		if (keep) {
+			if (full) {
+				fillCharDataFromHts(impl_->b, aln);
+			} else {
+				aln.QueryBases.clear();
+				aln.Qualities.clear();
+				aln.TagData.clear();
+			}
 			return true;
 		}
 	}
 }
 
+bool BamReader::GetNextAlignment(BamAlignment & aln) {
+	return readNext(aln, true);
+}
+
 bool BamReader::GetNextAlignmentCore(BamAlignment & aln) {
-	return GetNextAlignment(aln);
+	return readNext(aln, false);
 }
 
 const RefVector & BamReader::GetReferenceData() const {
@@ -326,12 +374,8 @@ uint32_t BamReader::GetReferenceCount() const {
 }
 
 uint32_t BamReader::GetReferenceID(const std::string & refName) const {
-	for (size_t pos = 0; pos < impl_->refs.size(); ++pos) {
-		if (impl_->refs[pos].RefName == refName) {
-			return static_cast<uint32_t>(pos);
-		}
-	}
-	return BamAlignment::NoRefID;
+	const auto search = impl_->refIds.find(refName);
+	return impl_->refIds.end() == search ? BamAlignment::NoRefID : search->second;
 }
 
 std::string BamReader::GetHeaderText() const {
@@ -356,10 +400,25 @@ std::string BamReader::GetErrorString() const {
 
 bool BamReader::SetNumThreads(uint32_t numThreads) {
 	impl_->numThreads = numThreads;
-	if (IsOpen() && numThreads > 0) {
-		return 0 == hts_set_threads(impl_->fp, static_cast<int>(numThreads));
+	if (IsOpen() && numThreads > 0 && !impl_->threadsStarted) {
+		if (0 != hts_set_threads(impl_->fp, static_cast<int>(numThreads))) {
+			return false;
+		}
+		impl_->threadsStarted = true;
 	}
 	return true;
+}
+
+uint32_t BamReader::GetNumThreads() const {
+	return impl_->numThreads;
+}
+
+uint32_t BamReader::GetDefaultNumThreads() {
+	return defaultNumThreads.load();
+}
+
+void BamReader::SetDefaultNumThreads(uint32_t numThreads) {
+	defaultNumThreads.store(numThreads);
 }
 
 bool BamReader::SetReferenceFasta(const std::string & fastaFnp) {
