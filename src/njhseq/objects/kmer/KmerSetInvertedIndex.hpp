@@ -126,6 +126,9 @@ public:
 	 *
 	 * The hot path takes no lock: each thread remembers the index it last used and re-validates it,
 	 * falling back to a mutex-guarded cache only on a miss.
+	 *
+	 * The build happens under the cache's lock, so threads that miss together (e.g. every worker on its first read) wait
+	 * for one build and share it, instead of each building its own copy at the same time (n times the memory and work).
 	 */
 	static std::shared_ptr<const KmerSetInvertedIndex> get(const SetMap & sets) {
 		static thread_local const void * tlKey = nullptr;
@@ -135,14 +138,12 @@ public:
 		}
 		static std::mutex mut;
 		static std::unordered_map<const void *, std::shared_ptr<const KmerSetInvertedIndex>> cache;
-		{
-			std::lock_guard<std::mutex> lock(mut);
-			auto search = cache.find(&sets);
-			if (search != cache.end() && search->second->usable(sets)) {
-				tlKey = &sets;
-				tlIndex = search->second;
-				return tlIndex;
-			}
+		std::lock_guard<std::mutex> lock(mut);
+		auto search = cache.find(&sets);
+		if (search != cache.end() && search->second->usable(sets)) {
+			tlKey = &sets;
+			tlIndex = search->second;
+			return tlIndex;
 		}
 		auto built = std::make_shared<KmerSetInvertedIndex>();
 		built->builtFrom_ = &sets;
@@ -175,10 +176,7 @@ public:
 				}
 			}
 		}
-		{
-			std::lock_guard<std::mutex> lock(mut);
-			cache[&sets] = built;
-		}
+		cache[&sets] = built;
 		tlKey = &sets;
 		tlIndex = built;
 		return tlIndex;
