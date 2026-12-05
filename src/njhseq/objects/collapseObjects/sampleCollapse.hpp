@@ -72,7 +72,9 @@ public:
 	 *
 	 * A haplotype is excluded (meta ExcludeFailedLowFreqKmerContained) when another haplotype's frac is at least lowFreqMultiplier times its frac
 	 * and every k-mer of the haplotype is in that other haplotype. With allowTwoParents, a haplotype is also excluded (meta ExcludeFailedLowFreqKmerChimera)
-	 * when its k-mers are all in the union of such a haplotype and one other haplotype with a higher frac (e.g. PCR chimeras)
+	 * when its k-mers are all in the union of such a haplotype and one other haplotype with a higher frac (e.g. PCR chimeras).
+	 * The haplotype's first and last k-mers also have to be the first and last k-mers of the parent (or, for the chimera case, of either parent),
+	 * so a haplotype whose sequence stops inside a tandem repeat (e.g. one mate of a read pair) isn't excluded as a repeat length change
 	 *
 	 * @param update whether to update the sample info after the exclusion
 	 * @param lowFreqMultiplier the parent haplotype's frac must be at least this many times the haplotype's frac

@@ -261,6 +261,15 @@ void sampleCollapse::excludeLowFreqKmerContained(bool update,
 	if (sizeOfReadVector < 2) {
 		return;
 	}
+	//the haplotype's ends have to be the ends of a parent, so a haplotype whose sequence stops inside a repeat (e.g. a read clustered without its mate)
+	//isn't taken as a repeat length change of a parent that stops elsewhere
+	auto frontKmer = [this, kLength](uint64_t pos) {
+		return collapsed_.clusters_[pos].seqBase_.seq_.substr(0, kLength);
+	};
+	auto backKmer = [this, kLength](uint64_t pos) {
+		const auto & seq = collapsed_.clusters_[pos].seqBase_.seq_;
+		return seq.substr(seq.size() - kLength);
+	};
 	std::vector<uint64_t> toBeExcluded;
 	std::unordered_map<uint64_t, std::string> excludeReason;
 	//go from the least frequent haplotype up so a haplotype that is excluded is not used as a parent for the ones above it
@@ -291,7 +300,7 @@ void sampleCollapse::excludeLowFreqKmerContained(bool update,
 					notInParent.emplace_back(&k);
 				}
 			}
-			if (notInParent.empty()) {
+			if (notInParent.empty() && frontKmer(pos) == frontKmer(parentPos) && backKmer(pos) == backKmer(parentPos)) {
 				reason = "ExcludeFailedLowFreqKmerContained";
 				break;
 			}
@@ -300,6 +309,11 @@ void sampleCollapse::excludeLowFreqKmerContained(bool update,
 					const auto & other = collapsed_.clusters_[otherPos];
 					if (otherPos == pos || otherPos == parentPos || other.remove || kmers[otherPos].empty() ||
 							other.seqBase_.frac_ <= clus.seqBase_.frac_) {
+						continue;
+					}
+					//each end of the haplotype has to be the same end of the parent or of the other haplotype
+					if ((frontKmer(pos) != frontKmer(parentPos) && frontKmer(pos) != frontKmer(otherPos)) ||
+							(backKmer(pos) != backKmer(parentPos) && backKmer(pos) != backKmer(otherPos))) {
 						continue;
 					}
 					bool allInOther = true;
