@@ -53,8 +53,8 @@ nlohmann::json BioMethod::to_json() const {
 }
 
 void BioMethod::validate() const {
-    if (!std::regex_match(program_, std::regex("^[A-z-._0-9 ]+$"))) throw std::runtime_error("Validation failed: BioMethod.program pattern");
-    if (!std::regex_match(program_version_, std::regex("^[A-z-._0-9 ]+$"))) throw std::runtime_error("Validation failed: BioMethod.program_version pattern");
+    if (!std::regex_match(program_, []() -> const std::regex & { static const std::regex re("^[A-z-._0-9 ]+$"); return re; }())) throw std::runtime_error("Validation failed: BioMethod.program pattern");
+    if (!std::regex_match(program_version_, []() -> const std::regex & { static const std::regex re("^[A-z-._0-9 ]+$"); return re; }())) throw std::runtime_error("Validation failed: BioMethod.program_version pattern");
 }
 
 BioinformaticsMethodInfo BioinformaticsMethodInfo::from_json(const nlohmann::json& j) {
@@ -104,7 +104,7 @@ nlohmann::json BioinformaticsRunInfo::to_json() const {
 
 void BioinformaticsRunInfo::validate() const {
     if (bioinformatics_methods_id_ < 0) throw std::runtime_error("Validation failed: BioinformaticsRunInfo.bioinformatics_methods_id minimum");
-    if (!std::regex_match(bioinformatics_run_name_, std::regex("^[A-z-._0-9 ]+$"))) throw std::runtime_error("Validation failed: BioinformaticsRunInfo.bioinformatics_run_name pattern");
+    if (!std::regex_match(bioinformatics_run_name_, []() -> const std::regex & { static const std::regex re("^[A-z-._0-9 ]+$"); return re; }())) throw std::runtime_error("Validation failed: BioinformaticsRunInfo.bioinformatics_run_name pattern");
 }
 
 MicrohaplotypeForTarget MicrohaplotypeForTarget::from_json(const nlohmann::json& j) {
@@ -255,9 +255,9 @@ nlohmann::json GenomeInfo::to_json() const {
 }
 
 void GenomeInfo::validate() const {
-    if (!std::regex_match(genome_version_, std::regex("^[A-z-._0-9]+$"))) throw std::runtime_error("Validation failed: GenomeInfo.genome_version pattern");
-    if (!std::regex_match(name_, std::regex("^[A-z-._0-9]+$"))) throw std::runtime_error("Validation failed: GenomeInfo.name pattern");
-    if (!std::regex_match(url_, std::regex("^(?:NA|(https?|ftp):\\/\\/[^\\s/$.?#].[^\\s]*)$"))) throw std::runtime_error("Validation failed: GenomeInfo.url pattern");
+    if (!std::regex_match(genome_version_, []() -> const std::regex & { static const std::regex re("^[A-z-._0-9]+$"); return re; }())) throw std::runtime_error("Validation failed: GenomeInfo.genome_version pattern");
+    if (!std::regex_match(name_, []() -> const std::regex & { static const std::regex re("^[A-z-._0-9]+$"); return re; }())) throw std::runtime_error("Validation failed: GenomeInfo.name pattern");
+    if (!std::regex_match(url_, []() -> const std::regex & { static const std::regex re("^(?:NA|(https?|ftp):\\/\\/[^\\s/$.?#].[^\\s]*)$"); return re; }())) throw std::runtime_error("Validation failed: GenomeInfo.url pattern");
 }
 
 GenomicLocation GenomicLocation::from_json(const nlohmann::json& j) {
@@ -304,7 +304,7 @@ nlohmann::json GenomicLocation::to_json() const {
 }
 
 void GenomicLocation::validate() const {
-    if (!std::regex_match(chrom_, std::regex("^[A-z-._0-9]+$"))) throw std::runtime_error("Validation failed: GenomicLocation.chrom pattern");
+    if (!std::regex_match(chrom_, []() -> const std::regex & { static const std::regex re("^[A-z-._0-9]+$"); return re; }())) throw std::runtime_error("Validation failed: GenomicLocation.chrom pattern");
     if (end_ < 0) throw std::runtime_error("Validation failed: GenomicLocation.end minimum");
     if (genome_id_ < 0) throw std::runtime_error("Validation failed: GenomicLocation.genome_id minimum");
     if (start_ < 0) throw std::runtime_error("Validation failed: GenomicLocation.start minimum");
@@ -340,7 +340,7 @@ nlohmann::json ParasiteDensity::to_json() const {
 
 void ParasiteDensity::validate() const {
     if (parasite_density_ < 0) throw std::runtime_error("Validation failed: ParasiteDensity.parasite_density minimum");
-    if (!std::regex_match(parasite_density_method_, std::regex("^[A-z-._0-9 ]+$"))) throw std::runtime_error("Validation failed: ParasiteDensity.parasite_density_method pattern");
+    if (!std::regex_match(parasite_density_method_, []() -> const std::regex & { static const std::regex re("^[A-z-._0-9 ]+$"); return re; }())) throw std::runtime_error("Validation failed: ParasiteDensity.parasite_density_method pattern");
 }
 
 PlateInfo PlateInfo::from_json(const nlohmann::json& j) {
@@ -370,8 +370,8 @@ nlohmann::json PlateInfo::to_json() const {
 
 void PlateInfo::validate() const {
     if (plate_col_ < 0) throw std::runtime_error("Validation failed: PlateInfo.plate_col minimum");
-    if (!std::regex_match(plate_name_, std::regex("^[A-z-._0-9 ]+$"))) throw std::runtime_error("Validation failed: PlateInfo.plate_name pattern");
-    if (!std::regex_match(plate_row_, std::regex("^[A-z]$"))) throw std::runtime_error("Validation failed: PlateInfo.plate_row pattern");
+    if (!std::regex_match(plate_name_, []() -> const std::regex & { static const std::regex re("^[A-z-._0-9 ]+$"); return re; }())) throw std::runtime_error("Validation failed: PlateInfo.plate_name pattern");
+    if (!std::regex_match(plate_row_, []() -> const std::regex & { static const std::regex re("^[A-z]$"); return re; }())) throw std::runtime_error("Validation failed: PlateInfo.plate_row pattern");
 }
 
 LibrarySampleInfo LibrarySampleInfo::from_json(const nlohmann::json& j) {
@@ -427,7 +427,7 @@ nlohmann::json LibrarySampleInfo::to_json() const {
 }
 
 void LibrarySampleInfo::validate() const {
-    if (!std::regex_match(library_sample_name_, std::regex("^[A-z-._0-9 ]+$"))) throw std::runtime_error("Validation failed: LibrarySampleInfo.library_sample_name pattern");
+    if (!std::regex_match(library_sample_name_, []() -> const std::regex & { static const std::regex re("^[A-z-._0-9 ]+$"); return re; }())) throw std::runtime_error("Validation failed: LibrarySampleInfo.library_sample_name pattern");
     if (panel_id_ < 0) throw std::runtime_error("Validation failed: LibrarySampleInfo.panel_id minimum");
     if (specimen_id_ < 0) throw std::runtime_error("Validation failed: LibrarySampleInfo.specimen_id minimum");
     if (library_prep_plate_info_.has_value()) library_prep_plate_info_.value().validate();
@@ -517,7 +517,7 @@ nlohmann::json ReactionInfo::to_json() const {
 }
 
 void ReactionInfo::validate() const {
-    if (!std::regex_match(reaction_name_, std::regex("^[A-z-._0-9]+$"))) throw std::runtime_error("Validation failed: ReactionInfo.reaction_name pattern");
+    if (!std::regex_match(reaction_name_, []() -> const std::regex & { static const std::regex re("^[A-z-._0-9]+$"); return re; }())) throw std::runtime_error("Validation failed: ReactionInfo.reaction_name pattern");
 }
 
 PanelInfo PanelInfo::from_json(const nlohmann::json& j) {
@@ -540,7 +540,7 @@ nlohmann::json PanelInfo::to_json() const {
 }
 
 void PanelInfo::validate() const {
-    if (!std::regex_match(panel_name_, std::regex("^[A-z-._0-9]+$"))) throw std::runtime_error("Validation failed: PanelInfo.panel_name pattern");
+    if (!std::regex_match(panel_name_, []() -> const std::regex & { static const std::regex re("^[A-z-._0-9]+$"); return re; }())) throw std::runtime_error("Validation failed: PanelInfo.panel_name pattern");
     for (const auto& _el : reactions_) _el.validate();
 }
 
@@ -564,8 +564,8 @@ nlohmann::json PmoGenerationMethod::to_json() const {
 }
 
 void PmoGenerationMethod::validate() const {
-    if (!std::regex_match(program_name_, std::regex("^[A-z-._0-9 ]+$"))) throw std::runtime_error("Validation failed: PmoGenerationMethod.program_name pattern");
-    if (!std::regex_match(program_version_, std::regex("^[A-z-._0-9 ]+$"))) throw std::runtime_error("Validation failed: PmoGenerationMethod.program_version pattern");
+    if (!std::regex_match(program_name_, []() -> const std::regex & { static const std::regex re("^[A-z-._0-9 ]+$"); return re; }())) throw std::runtime_error("Validation failed: PmoGenerationMethod.program_name pattern");
+    if (!std::regex_match(program_version_, []() -> const std::regex & { static const std::regex re("^[A-z-._0-9 ]+$"); return re; }())) throw std::runtime_error("Validation failed: PmoGenerationMethod.program_version pattern");
 }
 
 PmoHeader PmoHeader::from_json(const nlohmann::json& j) {
@@ -591,7 +591,7 @@ nlohmann::json PmoHeader::to_json() const {
 }
 
 void PmoHeader::validate() const {
-    if (!std::regex_match(pmo_version_, std::regex("^[A-z-._0-9 ]+$"))) throw std::runtime_error("Validation failed: PmoHeader.pmo_version pattern");
+    if (!std::regex_match(pmo_version_, []() -> const std::regex & { static const std::regex re("^[A-z-._0-9 ]+$"); return re; }())) throw std::runtime_error("Validation failed: PmoHeader.pmo_version pattern");
     if (generation_method_.has_value()) generation_method_.value().validate();
 }
 
@@ -627,7 +627,7 @@ nlohmann::json ProjectInfo::to_json() const {
 }
 
 void ProjectInfo::validate() const {
-    if (!std::regex_match(project_name_, std::regex("^[A-z-._0-9 ]+$"))) throw std::runtime_error("Validation failed: ProjectInfo.project_name pattern");
+    if (!std::regex_match(project_name_, []() -> const std::regex & { static const std::regex re("^[A-z-._0-9 ]+$"); return re; }())) throw std::runtime_error("Validation failed: ProjectInfo.project_name pattern");
 }
 
 PrimerInfo PrimerInfo::from_json(const nlohmann::json& j) {
@@ -650,7 +650,7 @@ nlohmann::json PrimerInfo::to_json() const {
 }
 
 void PrimerInfo::validate() const {
-    if (!std::regex_match(seq_, std::regex("^[A-z]+$"))) throw std::runtime_error("Validation failed: PrimerInfo.seq pattern");
+    if (!std::regex_match(seq_, []() -> const std::regex & { static const std::regex re("^[A-z]+$"); return re; }())) throw std::runtime_error("Validation failed: PrimerInfo.seq pattern");
     if (location_.has_value()) location_.value().validate();
 }
 
@@ -689,7 +689,7 @@ nlohmann::json TargetInfo::to_json() const {
 }
 
 void TargetInfo::validate() const {
-    if (!std::regex_match(target_name_, std::regex("^[A-z-._0-9]+$"))) throw std::runtime_error("Validation failed: TargetInfo.target_name pattern");
+    if (!std::regex_match(target_name_, []() -> const std::regex & { static const std::regex re("^[A-z-._0-9]+$"); return re; }())) throw std::runtime_error("Validation failed: TargetInfo.target_name pattern");
     forward_primer_.validate();
     if (insert_location_.has_value()) insert_location_.value().validate();
     if (markers_of_interest_.has_value()) for (const auto& _el : markers_of_interest_.value()) _el.validate();
@@ -749,7 +749,7 @@ nlohmann::json Pseudocigar::to_json() const {
 }
 
 void Pseudocigar::validate() const {
-    if (!std::regex_match(pseudocigar_seq_, std::regex("^[a-zA-Z0-9+=.]+$"))) throw std::runtime_error("Validation failed: Pseudocigar.pseudocigar_seq pattern");
+    if (!std::regex_match(pseudocigar_seq_, []() -> const std::regex & { static const std::regex re("^[a-zA-Z0-9+=.]+$"); return re; }())) throw std::runtime_error("Validation failed: Pseudocigar.pseudocigar_seq pattern");
     ref_loc_.validate();
 }
 
@@ -791,7 +791,7 @@ nlohmann::json RepresentativeMicrohaplotype::to_json() const {
 }
 
 void RepresentativeMicrohaplotype::validate() const {
-    if (!std::regex_match(seq_, std::regex("^[A-z]+$"))) throw std::runtime_error("Validation failed: RepresentativeMicrohaplotype.seq pattern");
+    if (!std::regex_match(seq_, []() -> const std::regex & { static const std::regex re("^[A-z]+$"); return re; }())) throw std::runtime_error("Validation failed: RepresentativeMicrohaplotype.seq pattern");
     if (associated_protein_variants_.has_value()) for (const auto& _el : associated_protein_variants_.value()) _el.validate();
     if (associated_seq_variants_.has_value()) for (const auto& _el : associated_seq_variants_.value()) _el.validate();
     if (masking_.has_value()) for (const auto& _el : masking_.value()) _el.validate();
@@ -873,7 +873,7 @@ nlohmann::json StageReadCounts::to_json() const {
 
 void StageReadCounts::validate() const {
     if (reads_ < 0) throw std::runtime_error("Validation failed: StageReadCounts.reads minimum");
-    if (!std::regex_match(stage_, std::regex("^[A-z-._0-9 ]+$"))) throw std::runtime_error("Validation failed: StageReadCounts.stage pattern");
+    if (!std::regex_match(stage_, []() -> const std::regex & { static const std::regex re("^[A-z-._0-9 ]+$"); return re; }())) throw std::runtime_error("Validation failed: StageReadCounts.stage pattern");
 }
 
 ReadCountsByStageForTarget ReadCountsByStageForTarget::from_json(const nlohmann::json& j) {
@@ -1025,13 +1025,13 @@ nlohmann::json SequencingInfo::to_json() const {
 }
 
 void SequencingInfo::validate() const {
-    if (!std::regex_match(library_layout_, std::regex("^[A-z-._0-9 ]+$"))) throw std::runtime_error("Validation failed: SequencingInfo.library_layout pattern");
-    if (!std::regex_match(library_selection_, std::regex("^[A-z-._0-9 ]+$"))) throw std::runtime_error("Validation failed: SequencingInfo.library_selection pattern");
-    if (!std::regex_match(library_source_, std::regex("^[A-z-._0-9 ]+$"))) throw std::runtime_error("Validation failed: SequencingInfo.library_source pattern");
-    if (!std::regex_match(library_strategy_, std::regex("^[A-z-._0-9 ]+$"))) throw std::runtime_error("Validation failed: SequencingInfo.library_strategy pattern");
-    if (!std::regex_match(seq_instrument_model_, std::regex("^[A-z-._0-9 ]+$"))) throw std::runtime_error("Validation failed: SequencingInfo.seq_instrument_model pattern");
-    if (!std::regex_match(seq_platform_, std::regex("^[A-z-._0-9 ]+$"))) throw std::runtime_error("Validation failed: SequencingInfo.seq_platform pattern");
-    if (!std::regex_match(sequencing_info_name_, std::regex("^[A-z-._0-9 ]+$"))) throw std::runtime_error("Validation failed: SequencingInfo.sequencing_info_name pattern");
+    if (!std::regex_match(library_layout_, []() -> const std::regex & { static const std::regex re("^[A-z-._0-9 ]+$"); return re; }())) throw std::runtime_error("Validation failed: SequencingInfo.library_layout pattern");
+    if (!std::regex_match(library_selection_, []() -> const std::regex & { static const std::regex re("^[A-z-._0-9 ]+$"); return re; }())) throw std::runtime_error("Validation failed: SequencingInfo.library_selection pattern");
+    if (!std::regex_match(library_source_, []() -> const std::regex & { static const std::regex re("^[A-z-._0-9 ]+$"); return re; }())) throw std::runtime_error("Validation failed: SequencingInfo.library_source pattern");
+    if (!std::regex_match(library_strategy_, []() -> const std::regex & { static const std::regex re("^[A-z-._0-9 ]+$"); return re; }())) throw std::runtime_error("Validation failed: SequencingInfo.library_strategy pattern");
+    if (!std::regex_match(seq_instrument_model_, []() -> const std::regex & { static const std::regex re("^[A-z-._0-9 ]+$"); return re; }())) throw std::runtime_error("Validation failed: SequencingInfo.seq_instrument_model pattern");
+    if (!std::regex_match(seq_platform_, []() -> const std::regex & { static const std::regex re("^[A-z-._0-9 ]+$"); return re; }())) throw std::runtime_error("Validation failed: SequencingInfo.seq_platform pattern");
+    if (!std::regex_match(sequencing_info_name_, []() -> const std::regex & { static const std::regex re("^[A-z-._0-9 ]+$"); return re; }())) throw std::runtime_error("Validation failed: SequencingInfo.sequencing_info_name pattern");
 }
 
 TravelInfo TravelInfo::from_json(const nlohmann::json& j) {
@@ -1075,9 +1075,9 @@ nlohmann::json TravelInfo::to_json() const {
 }
 
 void TravelInfo::validate() const {
-    if (!std::regex_match(travel_country_, std::regex("^[\\w ,._:'–-]+$"))) throw std::runtime_error("Validation failed: TravelInfo.travel_country pattern");
-    if (!std::regex_match(travel_end_date_, std::regex("\\d{4}-(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|[12][0-9]|3[01]))?"))) throw std::runtime_error("Validation failed: TravelInfo.travel_end_date pattern");
-    if (!std::regex_match(travel_start_date_, std::regex("\\d{4}-(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|[12][0-9]|3[01]))?"))) throw std::runtime_error("Validation failed: TravelInfo.travel_start_date pattern");
+    if (!std::regex_match(travel_country_, []() -> const std::regex & { static const std::regex re("^[\\w ,._:'–-]+$"); return re; }())) throw std::runtime_error("Validation failed: TravelInfo.travel_country pattern");
+    if (!std::regex_match(travel_end_date_, []() -> const std::regex & { static const std::regex re("\\d{4}-(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|[12][0-9]|3[01]))?"); return re; }())) throw std::runtime_error("Validation failed: TravelInfo.travel_end_date pattern");
+    if (!std::regex_match(travel_start_date_, []() -> const std::regex & { static const std::regex re("\\d{4}-(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|[12][0-9]|3[01]))?"); return re; }())) throw std::runtime_error("Validation failed: TravelInfo.travel_start_date pattern");
 }
 
 SpecimenInfo SpecimenInfo::from_json(const nlohmann::json& j) {
@@ -1199,7 +1199,7 @@ nlohmann::json SpecimenInfo::to_json() const {
 }
 
 void SpecimenInfo::validate() const {
-    if (!std::regex_match(specimen_name_, std::regex("^[A-z-._0-9\\(\\),\\/\\ ]+$"))) throw std::runtime_error("Validation failed: SpecimenInfo.specimen_name pattern");
+    if (!std::regex_match(specimen_name_, []() -> const std::regex & { static const std::regex re("^[A-z-._0-9\\(\\),\\/\\ ]+$"); return re; }())) throw std::runtime_error("Validation failed: SpecimenInfo.specimen_name pattern");
     if (parasite_density_info_.has_value()) for (const auto& _el : parasite_density_info_.value()) _el.validate();
     if (storage_plate_info_.has_value()) storage_plate_info_.value().validate();
     if (travel_out_six_month_.has_value()) for (const auto& _el : travel_out_six_month_.value()) _el.validate();

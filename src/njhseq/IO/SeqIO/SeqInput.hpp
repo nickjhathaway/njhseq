@@ -174,6 +174,10 @@ public:
 	static std::vector<readObject> getReferenceSeq(
 			const SeqIOOptions & refOptions, uint64_t& maxLength);
 
+	/**@brief load the index, building it first if it's missing or isn't strictly newer than its sequence file
+	 *
+	 * @return whether the index had to be (re)built
+	 */
 	bool loadIndex();
 
 
@@ -225,6 +229,17 @@ public:
 	void seekToSeqIndexNoCheckNoPairedCheck(size_t seqIndex);
 
 	static void buildIndex(const SeqIOOptions & ioOpts);
+
+	/**@brief Make sure the index for ioOpts exists and counts as up to date, building it if not
+	 *
+	 * Call this once, before several threads read the file with getReads()/getReadsPtrs(), so they don't each rebuild it.
+	 * An index built within the same file system timestamp tick as its file isn't strictly newer and so still counts as out of
+	 * date, so on file systems with coarse timestamps this rebuilds it (briefly waiting in between) until it's newer, for at most
+	 * a few seconds (e.g. the file's modification time is in the future), after which readers will simply rebuild it themselves
+	 *
+	 * @param ioOpts the input options of the sequence file
+	 */
+	static void ensureIndexIsCurrent(const SeqIOOptions & ioOpts);
 
 
 	std::vector<unsigned long long> randomlySampleIndex(

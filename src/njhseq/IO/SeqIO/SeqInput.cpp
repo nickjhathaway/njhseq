@@ -24,8 +24,59 @@
 
 #include "njhseq/BamUtils/BamUtils.hpp"
 
+#include <sys/stat.h>
+#include <chrono>
+#include <optional>
+#include <thread>
+
 
 namespace njhseq {
+
+namespace {
+/**@brief write a sequence index to a temporary file next to it and then rename it into place
+ *
+ * rename replaces the old index in one step, so a reader, or another thread or process rebuilding the same index at the same
+ * time (SeqInput::loadIndex rebuilds an index that isn't newer than its file), never sees a partly written index
+ */
+void writeSeqIndexAtomically(const bfs::path & outIndexName, const std::vector<unsigned long long> & index) {
+	//ends in .gz so writePODvectorGz writes to exactly this name
+	const bfs::path tmpName = outIndexName.string() + ".tmp-" + bfs::unique_path().string() + ".gz";
+	try {
+		njh::files::writePODvectorGz(tmpName, index);
+		bfs::rename(tmpName, outIndexName);
+	} catch (...) {
+		boost::system::error_code ec;
+		bfs::remove(tmpName, ec);
+		throw;
+	}
+}
+
+/**@brief a file's modification time with the file system's full precision, nullopt if it can't be read (e.g. doesn't exist)
+ *
+ * bfs::last_write_time only has whole seconds, so an index built the same second as its file was never newer than it
+ */
+std::optional<std::chrono::nanoseconds> preciseLastWriteTime(const bfs::path & fnp) {
+	struct stat st;
+	if (0 != ::stat(fnp.string().c_str(), &st)) {
+		return std::nullopt;
+	}
+#if defined(__APPLE__)
+	const auto & mtime = st.st_mtimespec;
+#else
+	const auto & mtime = st.st_mtim;
+#endif
+	return std::chrono::seconds(mtime.tv_sec) + std::chrono::nanoseconds(mtime.tv_nsec);
+}
+
+/**@brief whether indexFnp exists and was last written strictly after seqFnp
+ *
+ */
+bool seqIndexIsCurrent(const bfs::path & indexFnp, const bfs::path & seqFnp) {
+	const auto indexTime = preciseLastWriteTime(indexFnp);
+	const auto fileTime = preciseLastWriteTime(seqFnp);
+	return indexTime && fileTime && *fileTime < *indexTime;
+}
+}  // namespace
 
 
 inline void trimAtFirstSpaceTab(std::string& s) noexcept {
@@ -86,8 +137,8 @@ void SeqInput::buildIndex(const SeqIOOptions & ioOpts) {
 			secIndex.emplace_back(secpos);
 			secpos = reader.tellgSec();
 		}
-		njh::files::writePODvectorGz(outIndexName, index);
-		njh::files::writePODvectorGz(outSecIndexName, secIndex);
+		writeSeqIndexAtomically(outIndexName, index);
+		writeSeqIndexAtomically(outSecIndexName, secIndex);
 	}else{
 		SeqInput reader(ioOpts);
 		bfs::path outIndexName = ioOpts.firstName_.string() + ".idx.gz";
@@ -99,34 +150,29 @@ void SeqInput::buildIndex(const SeqIOOptions & ioOpts) {
 			index.emplace_back(pos);
 			pos = reader.tellgPri();
 		}
-		njh::files::writePODvectorGz(outIndexName, index);
+		writeSeqIndexAtomically(outIndexName, index);
 	}
 
+}
+
+void SeqInput::ensureIndexIsCurrent(const SeqIOOptions & ioOpts) {
+	SeqInput reader(ioOpts);
+	const auto start = std::chrono::steady_clock::now();
+	//loadIndex returns true when it had to (re)build the index; an index built in the same timestamp tick as the file is rebuilt
+	//until the clock has moved past the file. Give up after a few seconds (e.g. the file's time is in the future), the index is
+	//still correct, readers will just rebuild it again
+	while (reader.loadIndex() && std::chrono::steady_clock::now() - start < std::chrono::seconds(5)) {
+		std::this_thread::sleep_for(std::chrono::milliseconds(10));
+	}
 }
 
 bool SeqInput::loadIndex() {
 	if(ioOptions_.isPairedIn()){
 		bfs::path outIndexName = ioOptions_.firstName_.string() + ".idx.gz";
 		bfs::path secOutIndexName = ioOptions_.secondName_.string() + ".idx.gz";
-		bool indexNeedsUpdate = true;
-		if (njh::files::bfs::exists (outIndexName)) {
-			auto indexTime = njh::files::last_write_time(outIndexName);
-			auto fileTime = njh::files::last_write_time(
-					ioOptions_.firstName_);
-			if (fileTime < indexTime) {
-				indexNeedsUpdate = false;
-			}
-		}
-		if (njh::files::bfs::exists (secOutIndexName)) {
-			auto indexTime = njh::files::last_write_time(secOutIndexName);
-			auto fileTime = njh::files::last_write_time(
-					ioOptions_.secondName_);
-			if (fileTime < indexTime) {
-				indexNeedsUpdate = false;
-			}
-		}else{
-			indexNeedsUpdate = true;
-		}
+		//both indexes have to be current
+		const bool indexNeedsUpdate = !seqIndexIsCurrent(outIndexName, ioOptions_.firstName_)
+				|| !seqIndexIsCurrent(secOutIndexName, ioOptions_.secondName_);
 		if (indexNeedsUpdate) {
 			buildIndex(ioOptions_);
 			index_ = njh::files::readPODvectorGz<unsigned long long>(outIndexName);
@@ -142,15 +188,7 @@ bool SeqInput::loadIndex() {
 		return indexNeedsUpdate;
 	}else{
 		bfs::path outIndexName = ioOptions_.firstName_.string() + ".idx.gz";
-		bool indexNeedsUpdate = true;
-		if (njh::files::bfs::exists (outIndexName)) {
-			auto indexTime = njh::files::last_write_time(outIndexName);
-			auto fileTime = njh::files::last_write_time(
-					ioOptions_.firstName_);
-			if (fileTime < indexTime) {
-				indexNeedsUpdate = false;
-			}
-		}
+		const bool indexNeedsUpdate = !seqIndexIsCurrent(outIndexName, ioOptions_.firstName_);
 		if (indexNeedsUpdate) {
 			buildIndex(ioOptions_);
 			index_ = njh::files::readPODvectorGz<unsigned long long>(outIndexName);
