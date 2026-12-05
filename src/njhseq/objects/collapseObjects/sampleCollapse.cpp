@@ -25,6 +25,7 @@
 //
 
 #include "sampleCollapse.hpp"
+#include <unordered_set>
 
 namespace njhseq {
 namespace collapse {
@@ -231,6 +232,119 @@ void sampleCollapse::sampleCollapse::excludeLowFreqOneOffs(bool update,
 		  if (update) {
 		    updateAfterExclustion();
 		  }
+		}
+	}
+}
+
+void sampleCollapse::excludeLowFreqKmerContained(bool update,
+		double lowFreqMultiplier,
+		uint32_t kLength,
+		bool allowTwoParents,
+		bool skipChimeras,
+		double lowFreqCutOff){
+	if (0 == kLength) {
+		return;
+	}
+	//the k-mers of every haplotype not already marked for removal, haplotypes shorter than kLength get none and are never tested or used as parents
+	std::vector<std::unordered_set<std::string>> kmers(collapsed_.clusters_.size());
+	uint32_t sizeOfReadVector = 0;
+	for (const auto pos : iter::range(collapsed_.clusters_.size())) {
+		const auto & seq = collapsed_.clusters_[pos].seqBase_.seq_;
+		if (collapsed_.clusters_[pos].remove || seq.size() < kLength) {
+			continue;
+		}
+		++sizeOfReadVector;
+		for (const auto kPos : iter::range(seq.size() - kLength + 1)) {
+			kmers[pos].emplace(seq.substr(kPos, kLength));
+		}
+	}
+	if (sizeOfReadVector < 2) {
+		return;
+	}
+	std::vector<uint64_t> toBeExcluded;
+	std::unordered_map<uint64_t, std::string> excludeReason;
+	//go from the least frequent haplotype up so a haplotype that is excluded is not used as a parent for the ones above it
+	std::vector<uint64_t> byFrac(collapsed_.clusters_.size());
+	njh::iota<uint64_t>(byFrac, 0);
+	std::stable_sort(byFrac.begin(), byFrac.end(), [this](uint64_t a, uint64_t b) {
+		return collapsed_.clusters_[a].seqBase_.frac_ < collapsed_.clusters_[b].seqBase_.frac_;
+	});
+	for (const auto pos : byFrac) {
+		auto & clus = collapsed_.clusters_[pos];
+		if (clus.remove || kmers[pos].empty()) {
+			continue;
+		}
+		if (skipChimeras && clus.seqBase_.isChimeric()) {
+			continue;
+		}
+		std::string reason;
+		for (const auto parentPos : iter::range(collapsed_.clusters_.size())) {
+			const auto & parent = collapsed_.clusters_[parentPos];
+			if (parentPos == pos || parent.remove || kmers[parentPos].empty() ||
+					parent.seqBase_.frac_ < clus.seqBase_.frac_ * lowFreqMultiplier) {
+				continue;
+			}
+			//k-mers of the haplotype not found in the parent
+			std::vector<const std::string*> notInParent;
+			for (const auto & k : kmers[pos]) {
+				if (0 == kmers[parentPos].count(k)) {
+					notInParent.emplace_back(&k);
+				}
+			}
+			if (notInParent.empty()) {
+				reason = "ExcludeFailedLowFreqKmerContained";
+				break;
+			}
+			if (allowTwoParents) {
+				for (const auto otherPos : iter::range(collapsed_.clusters_.size())) {
+					const auto & other = collapsed_.clusters_[otherPos];
+					if (otherPos == pos || otherPos == parentPos || other.remove || kmers[otherPos].empty() ||
+							other.seqBase_.frac_ <= clus.seqBase_.frac_) {
+						continue;
+					}
+					bool allInOther = true;
+					for (const auto & k : notInParent) {
+						if (0 == kmers[otherPos].count(*k)) {
+							allInOther = false;
+							break;
+						}
+					}
+					if (allInOther) {
+						reason = "ExcludeFailedLowFreqKmerChimera";
+						break;
+					}
+				}
+				if (!reason.empty()) {
+					break;
+				}
+			}
+		}
+		if (!reason.empty()) {
+			clus.remove = true;
+			toBeExcluded.emplace_back(pos);
+			excludeReason[pos] = reason;
+		}
+	}
+	if (!toBeExcluded.empty()) {
+		std::sort(toBeExcluded.rbegin(), toBeExcluded.rend());
+		for (const auto toExcludePos : toBeExcluded) {
+			MetaDataInName filteredMeta;
+			if (MetaDataInName::nameHasMetaData(collapsed_.clusters_[toExcludePos].seqBase_.name_)) {
+				filteredMeta = MetaDataInName(collapsed_.clusters_[toExcludePos].seqBase_.name_);
+			}
+			filteredMeta.addMeta(excludeReason.at(toExcludePos), "TRUE");
+			if (collapsed_.clusters_[toExcludePos].seqBase_.isChimeric()) {
+				filteredMeta.addMeta("ExcludeIsChimeric", "TRUE", true);
+			}
+			if (collapsed_.clusters_[toExcludePos].seqBase_.frac_ < lowFreqCutOff) {
+				filteredMeta.addMeta("ExcludeFailedFracCutOff", "TRUE", true);
+			}
+			collapsed_.clusters_[toExcludePos].seqBase_.resetMetaInName(filteredMeta);
+			excluded_.clusters_.emplace_back(collapsed_.clusters_[toExcludePos]);
+			collapsed_.clusters_.erase(collapsed_.clusters_.begin() + toExcludePos);
+		}
+		if (update) {
+			updateAfterExclustion();
 		}
 	}
 }

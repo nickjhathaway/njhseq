@@ -68,6 +68,26 @@ public:
 			bool skipChimeras,
 			double lowFreqCutOff);
 
+	/**@brief Exclude haplotypes whose k-mers are all found in a more frequent haplotype of the sample (e.g. PCR stutter in tandem repeats)
+	 *
+	 * A haplotype is excluded (meta ExcludeFailedLowFreqKmerContained) when another haplotype's frac is at least lowFreqMultiplier times its frac
+	 * and every k-mer of the haplotype is in that other haplotype. With allowTwoParents, a haplotype is also excluded (meta ExcludeFailedLowFreqKmerChimera)
+	 * when its k-mers are all in the union of such a haplotype and one other haplotype with a higher frac (e.g. PCR chimeras)
+	 *
+	 * @param update whether to update the sample info after the exclusion
+	 * @param lowFreqMultiplier the parent haplotype's frac must be at least this many times the haplotype's frac
+	 * @param kLength the k-mer length
+	 * @param allowTwoParents also exclude haplotypes whose k-mers are split between a parent and one other more frequent haplotype
+	 * @param skipChimeras don't test haplotypes already marked as chimeric
+	 * @param lowFreqCutOff excluded haplotypes below this frac also get the meta ExcludeFailedFracCutOff
+	 */
+	void excludeLowFreqKmerContained(bool update,
+			double lowFreqMultiplier,
+			uint32_t kLength,
+			bool allowTwoParents,
+			bool skipChimeras,
+			double lowFreqCutOff);
+
 	//void excludeFractionWithinRep(double fractionCutOff, bool update);
 	void excludeFraction(double fractionCutOff, bool update);
 	void excludeFractionAnyRep(double fractionCutOff, bool update);
