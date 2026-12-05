@@ -34,12 +34,14 @@ std::map<uint64_t, uint32_t> printStringLengths(const VecStr &strings,
 
 std::string getCurrentDate() {
   time_t t = time(0);  // get time now
-  struct tm *now = localtime(&t);
+  //localtime_r rather than localtime, localtime returns a buffer shared by all threads
+  struct tm now;
+  localtime_r(&t, &now);
   std::stringstream timeStream;
-  timeStream << (now->tm_year + 1900) << '-' << leftPadNumStr((now->tm_mon + 1))
-             << '-' << leftPadNumStr(now->tm_mday) << '_'
-             << leftPadNumStr(now->tm_hour) << '.'
-             << leftPadNumStr(now->tm_min);
+  timeStream << (now.tm_year + 1900) << '-' << leftPadNumStr((now.tm_mon + 1))
+             << '-' << leftPadNumStr(now.tm_mday) << '_'
+             << leftPadNumStr(now.tm_hour) << '.'
+             << leftPadNumStr(now.tm_min);
   return timeStream.str();
 }
 
