@@ -363,6 +363,198 @@ void sampleCollapse::excludeLowFreqKmerContained(bool update,
 	}
 }
 
+namespace {
+//repeat regions of seq as [start, end) positions: runs of at least 2 adjacent copies of a unit of minUnit to maxUnit bp whose adjacent copies
+//have at least minCopyIdentity of their bases identical, the run at least 18 bp and 2 units long; overlapping or touching runs are merged
+std::vector<std::pair<uint32_t, uint32_t>> tandemRepeatRegions(const std::string & seq, uint32_t minUnit, uint32_t maxUnit, double minCopyIdentity){
+	std::vector<std::pair<uint32_t, uint32_t>> runs;
+	const uint32_t len = seq.size();
+	for (uint32_t unit = minUnit; unit <= maxUnit; ++unit) {
+		auto sameCopy = [&seq, unit, minCopyIdentity](uint32_t first, uint32_t second) {
+			uint32_t identical = 0;
+			for (uint32_t pos = 0; pos < unit; ++pos) {
+				if (seq[first + pos] == seq[second + pos]) {
+					++identical;
+				}
+			}
+			return identical >= minCopyIdentity * unit;
+		};
+		uint32_t start = 0;
+		while (start + 2 * unit <= len) {
+			if (sameCopy(start, start + unit)) {
+				uint32_t end = start + 2 * unit;
+				while (end + unit <= len && sameCopy(end - unit, end)) {
+					end += unit;
+				}
+				if (end - start >= std::max<uint32_t>(18, 2 * unit)) {
+					runs.emplace_back(start, end);
+				}
+				start = end - unit + 1;
+			} else {
+				++start;
+			}
+		}
+	}
+	std::sort(runs.begin(), runs.end());
+	std::vector<std::pair<uint32_t, uint32_t>> merged;
+	for (const auto & run : runs) {
+		if (!merged.empty() && run.first <= merged.back().second) {
+			merged.back().second = std::max(merged.back().second, run.second);
+		} else {
+			merged.emplace_back(run);
+		}
+	}
+	return merged;
+}
+
+//whether the span [start, end) lies within a region, allowing one base on either side (an insertion point is a zero length span)
+bool withinRepeatRegion(const std::vector<std::pair<uint32_t, uint32_t>> & regions, uint32_t start, uint32_t end){
+	for (const auto & region : regions) {
+		if (start + 1 >= region.first && end <= region.second + 1) {
+			return true;
+		}
+	}
+	return false;
+}
+}  // namespace
+
+void sampleCollapse::excludeLowFreqRepeatVariants(bool update,
+		double lowFreqMultiplier,
+		uint32_t minRepeatUnit,
+		double minCopyIdentity,
+		aligner & alignerObj,
+		bool skipChimeras,
+		double lowFreqCutOff){
+	const uint32_t maxRepeatUnit = 60;
+	uint32_t sizeOfReadVector = 0;
+	for (const auto & clus : collapsed_.clusters_) {
+		if (!clus.remove) {
+			++sizeOfReadVector;
+		}
+	}
+	if (sizeOfReadVector < 2) {
+		return;
+	}
+	//repeat regions of every haplotype, worked out when first needed
+	std::vector<std::vector<std::pair<uint32_t, uint32_t>>> regions(collapsed_.clusters_.size());
+	std::vector<bool> regionsSet(collapsed_.clusters_.size(), false);
+	auto getRegions = [&](uint64_t pos) -> const std::vector<std::pair<uint32_t, uint32_t>> & {
+		if (!regionsSet[pos]) {
+			regions[pos] = tandemRepeatRegions(collapsed_.clusters_[pos].seqBase_.seq_, minRepeatUnit, maxRepeatUnit, minCopyIdentity);
+			regionsSet[pos] = true;
+		}
+		return regions[pos];
+	};
+	//whether every difference between the parent and the haplotype is inside a repeat region of one of them, with at least one difference
+	auto onlyRepeatDiffs = [&](uint64_t parentPos, uint64_t pos) {
+		const auto & parentRegions = getRegions(parentPos);
+		const auto & hapRegions = getRegions(pos);
+		if (parentRegions.empty() && hapRegions.empty()) {
+			return false;
+		}
+		alignerObj.alignCacheGlobal(collapsed_.clusters_[parentPos], collapsed_.clusters_[pos]);
+		const auto & parentAln = alignerObj.alignObjectA_.seqBase_.seq_;
+		const auto & hapAln = alignerObj.alignObjectB_.seqBase_.seq_;
+		uint32_t parentPosInSeq = 0;
+		uint32_t hapPosInSeq = 0;
+		uint32_t differences = 0;
+		uint32_t alnPos = 0;
+		const uint32_t alnLen = parentAln.size();
+		while (alnPos < alnLen) {
+			if ('-' != parentAln[alnPos] && '-' != hapAln[alnPos]) {
+				if (parentAln[alnPos] != hapAln[alnPos]) {
+					if (!withinRepeatRegion(parentRegions, parentPosInSeq, parentPosInSeq + 1) &&
+							!withinRepeatRegion(hapRegions, hapPosInSeq, hapPosInSeq + 1)) {
+						return false;
+					}
+					++differences;
+				}
+				++parentPosInSeq;
+				++hapPosInSeq;
+				++alnPos;
+			} else if ('-' == parentAln[alnPos]) {
+				uint32_t gapLen = 0;
+				while (alnPos < alnLen && '-' == parentAln[alnPos]) {
+					++gapLen;
+					++alnPos;
+				}
+				if (!withinRepeatRegion(parentRegions, parentPosInSeq, parentPosInSeq) &&
+						!withinRepeatRegion(hapRegions, hapPosInSeq, hapPosInSeq + gapLen)) {
+					return false;
+				}
+				hapPosInSeq += gapLen;
+				++differences;
+			} else {
+				uint32_t gapLen = 0;
+				while (alnPos < alnLen && '-' == hapAln[alnPos]) {
+					++gapLen;
+					++alnPos;
+				}
+				if (!withinRepeatRegion(parentRegions, parentPosInSeq, parentPosInSeq + gapLen) &&
+						!withinRepeatRegion(hapRegions, hapPosInSeq, hapPosInSeq)) {
+					return false;
+				}
+				parentPosInSeq += gapLen;
+				++differences;
+			}
+		}
+		return differences > 0;
+	};
+	std::vector<uint64_t> toBeExcluded;
+	//end gaps are scored like middle gaps while aligning here, so a shorter haplotype is aligned with an internal deletion rather than a free overhanging end
+	const auto originalGapScores = alignerObj.parts_.gapScores_;
+	alignerObj.setGapScoring(gapScoringParameters(originalGapScores.gapOpen_, originalGapScores.gapExtend_));
+	//go from the least frequent haplotype up so a haplotype that is excluded is not used as a parent for the ones above it
+	std::vector<uint64_t> byFrac(collapsed_.clusters_.size());
+	njh::iota<uint64_t>(byFrac, 0);
+	std::stable_sort(byFrac.begin(), byFrac.end(), [this](uint64_t a, uint64_t b) {
+		return collapsed_.clusters_[a].seqBase_.frac_ < collapsed_.clusters_[b].seqBase_.frac_;
+	});
+	for (const auto pos : byFrac) {
+		auto & clus = collapsed_.clusters_[pos];
+		if (clus.remove) {
+			continue;
+		}
+		if (skipChimeras && clus.seqBase_.isChimeric()) {
+			continue;
+		}
+		for (const auto parentPos : iter::range(collapsed_.clusters_.size())) {
+			const auto & parent = collapsed_.clusters_[parentPos];
+			if (parentPos == pos || parent.remove || parent.seqBase_.frac_ < clus.seqBase_.frac_ * lowFreqMultiplier) {
+				continue;
+			}
+			if (onlyRepeatDiffs(parentPos, pos)) {
+				clus.remove = true;
+				toBeExcluded.emplace_back(pos);
+				break;
+			}
+		}
+	}
+	alignerObj.setGapScoring(originalGapScores);
+	if (!toBeExcluded.empty()) {
+		std::sort(toBeExcluded.rbegin(), toBeExcluded.rend());
+		for (const auto toExcludePos : toBeExcluded) {
+			MetaDataInName filteredMeta;
+			if (MetaDataInName::nameHasMetaData(collapsed_.clusters_[toExcludePos].seqBase_.name_)) {
+				filteredMeta = MetaDataInName(collapsed_.clusters_[toExcludePos].seqBase_.name_);
+			}
+			filteredMeta.addMeta("ExcludeFailedLowFreqRepeatVariant", "TRUE");
+			if (collapsed_.clusters_[toExcludePos].seqBase_.isChimeric()) {
+				filteredMeta.addMeta("ExcludeIsChimeric", "TRUE", true);
+			}
+			if (collapsed_.clusters_[toExcludePos].seqBase_.frac_ < lowFreqCutOff) {
+				filteredMeta.addMeta("ExcludeFailedFracCutOff", "TRUE", true);
+			}
+			collapsed_.clusters_[toExcludePos].seqBase_.resetMetaInName(filteredMeta);
+			excluded_.clusters_.emplace_back(collapsed_.clusters_[toExcludePos]);
+			collapsed_.clusters_.erase(collapsed_.clusters_.begin() + toExcludePos);
+		}
+		if (update) {
+			updateAfterExclustion();
+		}
+	}
+}
+
 
 
 

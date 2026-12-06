@@ -355,9 +355,11 @@ public:
 		bool rescueExcludedOneOffLowFreqHaplotypes { false };
 		bool rescueExcludedLowFreqHaplotypes { false };
 		bool rescueExcludedKmerContainedHaplotypes { false }; //!< haplotypes excluded with ExcludeFailedLowFreqKmerContained or ExcludeFailedLowFreqKmerChimera
+		bool rescueExcludedRepeatVariantHaplotypes { false }; //!< haplotypes excluded with ExcludeFailedLowFreqRepeatVariant
 		bool performResuce() const {
 			return rescueExcludedChimericHaplotypes || rescueExcludedLowFreqHaplotypes
-					|| rescueExcludedOneOffLowFreqHaplotypes || rescueExcludedKmerContainedHaplotypes;
+					|| rescueExcludedOneOffLowFreqHaplotypes || rescueExcludedKmerContainedHaplotypes
+					|| rescueExcludedRepeatVariantHaplotypes;
 		}
 		double majorHaplotypeFracForRescue_ { 0.10 };
 		bool debug_ { false };

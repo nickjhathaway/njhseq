@@ -90,6 +90,29 @@ public:
 			bool skipChimeras,
 			double lowFreqCutOff);
 
+	/**@brief Exclude haplotypes that differ from a more frequent haplotype of the sample only inside tandem repeats with longer repeat units (e.g. PCR stutter in HRP2/CSP repeats)
+	 *
+	 * A haplotype is excluded (meta ExcludeFailedLowFreqRepeatVariant) when another haplotype's frac is at least lowFreqMultiplier times its frac and,
+	 * after a global alignment of the two, every difference (substitutions and gaps) lies inside a repeat region of either haplotype.
+	 * Repeat regions are runs of at least 2 adjacent copies of a repeat unit of minRepeatUnit to 60 bp, copies at least minCopyIdentity identical,
+	 * the run at least 18 bp and at least 2 units long; overlapping or touching runs are merged
+	 *
+	 * @param update whether to update the sample info after the exclusion
+	 * @param lowFreqMultiplier the more frequent haplotype's frac must be at least this many times the haplotype's frac
+	 * @param minRepeatUnit the smallest repeat unit size counted, keeps out homopolymer and short (e.g. di- and trinucleotide) repeats
+	 * @param minCopyIdentity the fraction of identical bases two adjacent repeat copies need
+	 * @param alignerObj the aligner to align the haplotypes with
+	 * @param skipChimeras don't test haplotypes already marked as chimeric
+	 * @param lowFreqCutOff excluded haplotypes below this frac also get the meta ExcludeFailedFracCutOff
+	 */
+	void excludeLowFreqRepeatVariants(bool update,
+			double lowFreqMultiplier,
+			uint32_t minRepeatUnit,
+			double minCopyIdentity,
+			aligner & alignerObj,
+			bool skipChimeras,
+			double lowFreqCutOff);
+
 	//void excludeFractionWithinRep(double fractionCutOff, bool update);
 	void excludeFraction(double fractionCutOff, bool update);
 	void excludeFractionAnyRep(double fractionCutOff, bool update);

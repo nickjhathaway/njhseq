@@ -106,6 +106,7 @@ bool SampleCollapseCollection::conductResuceOperations(const conductResuceOperat
 				bool oneOffExcludedRescue = false;
 				bool lowFreqExcludedRescue = false;
 				bool kmerContainedExcludedRescue = false;
+				bool repeatVariantExcludedRescue = false;
 				// std::cout << __FILE__ << " " << __PRETTY_FUNCTION__ << " " << __LINE__ << std::endl;
 				for(const auto & excMeta : excludedMeta.meta_){
 					if(njh::beginsWith(excMeta.first, "Exclude") ){
@@ -127,6 +128,10 @@ bool SampleCollapseCollection::conductResuceOperations(const conductResuceOperat
 							kmerContainedExcludedRescue = true;
 							other = false;
 						}
+						if(pars.rescueExcludedRepeatVariantHaplotypes && "ExcludeFailedLowFreqRepeatVariant" == excMeta.first){
+							repeatVariantExcludedRescue = true;
+							other = false;
+						}
 						if(other){
 							otherExcludedCriteria.emplace(excMeta.first);
 						}
@@ -141,7 +146,7 @@ bool SampleCollapseCollection::conductResuceOperations(const conductResuceOperat
 				// std::cout << excluded.seqBase_.name_ << " \tlowFreqExcludedRescue: " << njh::colorBool(lowFreqExcludedRescue) << std::endl;
 				// std::cout << excluded.seqBase_.name_ << " \totherExcludedCriteria.empty(): " << njh::colorBool(otherExcludedCriteria.empty()) << std::endl;
 
-				if((chimeriaExcludedRescue || oneOffExcludedRescue || lowFreqExcludedRescue || kmerContainedExcludedRescue) && otherExcludedCriteria.empty()){
+				if((chimeriaExcludedRescue || oneOffExcludedRescue || lowFreqExcludedRescue || kmerContainedExcludedRescue || repeatVariantExcludedRescue) && otherExcludedCriteria.empty()){
 					//see if it matches a major haplotype
 					bool rescue = false;
 					if(chimeriaExcludedRescue){
