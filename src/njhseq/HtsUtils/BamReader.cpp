@@ -342,7 +342,7 @@ bool BamReader::readNext(BamAlignment & aln, bool full) {
 			// file would be read in part without complaint (as it was with BamTools)
 			impl_->error = "error reading " + impl_->filename + " (htslib returned " + std::to_string(ret)
 					+ "): the file may be truncated or corrupt, or for a CRAM its reference can't be found";
-			throw std::runtime_error{impl_->error};
+			throw BamReadError{impl_->error};
 		}
 		if (-1 == ret) {
 			impl_->regionDone = impl_->regionSet;

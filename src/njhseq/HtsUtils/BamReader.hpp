@@ -41,12 +41,22 @@
 //
 
 #include <memory>
+#include <stdexcept>
 #include <string>
 
 #include "njhseq/HtsUtils/BamAlignment.hpp"
 #include "njhseq/HtsUtils/SamHeader.hpp"
 
 namespace njhseq {
+
+/**@brief Reading from an open file failed (truncated or corrupt, a CRAM whose reference can't be found)
+ *
+ * htslib fails every later read of a file once one has failed, so Open() it again before reading more
+ */
+class BamReadError : public std::runtime_error {
+public:
+	using std::runtime_error::runtime_error;
+};
 
 class BamReader {
 public:
@@ -94,7 +104,7 @@ public:
 
 	/**@brief Read the next alignment
 	 * @return false at the end of the file or region (or if no file is open)
-	 * @throws std::runtime_error if the file can't be read (truncated or corrupt, a CRAM whose
+	 * @throws BamReadError if the file can't be read (truncated or corrupt, a CRAM whose
 	 * reference can't be found); BamTools returned false here, so a damaged file looked complete
 	 */
 	bool GetNextAlignment(BamAlignment & aln);

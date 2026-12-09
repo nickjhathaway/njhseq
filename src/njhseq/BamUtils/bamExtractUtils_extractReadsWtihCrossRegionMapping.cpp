@@ -1445,6 +1445,8 @@ BamExtractor::ExtractedFilesOpts BamExtractor::extractReadsWtihCrossRegionMappin
 			alnCache.remove(name);
 		}
 	}
+	} catch (const BamReadError &) {
+		throw; //reopening the bam can fix these, so leave it to the caller
 	} catch (std::exception & e) {
 		std::cout << e.what()	<< std::endl;
 		exit(1);
