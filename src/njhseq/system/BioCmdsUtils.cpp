@@ -209,7 +209,10 @@ njh::sys::RunOutput BioCmdsUtils::runCmdCheck(const std::string & cmd,
 					<< "No need to run: " << njh::bashCT::green << cmd << njh::bashCT::reset << std::endl;
 		}
 	}
-	return njh::sys::RunOutput();
+	//check file is already there and up to date, nothing to run so this counts as a success
+	njh::sys::RunOutput upToDate{};
+	upToDate.success_ = true;
+	return upToDate;
 }
 
 
