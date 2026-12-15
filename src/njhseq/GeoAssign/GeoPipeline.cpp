@@ -203,7 +203,7 @@ LevelCounts countsFor(const AlleleTable& ref, const std::vector<std::string>& la
 
   // invert the weight map once: which alleles does any candidate carry at each locus.
   // Scanning every allele at every locus instead would be nLoci * nAlleles * nPops
-  // lookups -- 329 million on the full reference -- for the same answer.
+  // lookups, a product that grows with all three, for the same answer.
   std::vector<std::vector<uint32_t>> have(ref.nLoci());
   for (const auto& kv : w) {
     if (kv.second <= 0.0) continue;

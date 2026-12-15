@@ -52,7 +52,7 @@ struct AlleleTable {
   /**@brief whether `reads` is populated
    *
    * A flat table carries read counts; the PMO ingest discards them, keeping only wsaf,
-   * because holding 7.3M read counts is the memory it was written to avoid. Everything
+   * because a read count per observation is the memory it was written to avoid. Everything
    * downstream uses wsaf only, so the one place this matters is re-merging after a trim.
    */
   bool hasReads = true;
@@ -263,9 +263,9 @@ struct TrimResult {
 /**@brief Find a trim offset that makes the two panels comparable
  *
  * Driven by the exact-match rate, NOT by sequence lengths. Microhaplotypes vary in
- * length within a target -- on the MAD4HATTER reference 222 of 272 targets carry more
- * than one haplotype length, median 3, worst 58 -- so there is no per-target modal
- * length difference to read an offset off. The match rate is uniform in the offset and
+ * length within a target -- on a real panel most targets carry several distinct
+ * haplotype lengths -- so there is no per-target modal length difference to read an
+ * offset off. The match rate is uniform in the offset and
  * is what actually matters, so the search optimises it directly.
  *
  * Candidates are tried in order of prior likelihood: (1,1) first, since elucidatornf

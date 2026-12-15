@@ -13,8 +13,9 @@
 // Two things about this port are deliberate and are not incidental details:
 //
 // 1. A fold copies nothing. Python slices the reference frame per fold; here a fold is a
-//    pair of masks over one shared read-only AlleleTable. On the full reference a copy
-//    would be 176 MB of observations per fold. This is also what makes threads usable --
+//    pair of masks over one shared read-only AlleleTable. Copying the observations
+//    instead would cost that much again per fold, and folds run concurrently, so the
+//    cost is multiplied by the pool. This is also what makes threads usable --
 //    the three _init_worker / _init_worker_pickled / _run_worker functions in the Python
 //    exist only to get a large frame past pickling and the GIL, and they have no analogue
 //    here.

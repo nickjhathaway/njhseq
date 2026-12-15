@@ -1,8 +1,9 @@
 #pragma once
 //
 // Streaming reference ingest: a PMO walked straight into the structures geo-assign
-// needs, with no intermediate DOM. 0.25 GB peak and ~1.9 s on a 30,125-sample
-// reference, against 4.07 GB and 5.2 s for pmo::readPmo.
+// needs, with no intermediate DOM. pmo::readPmo would first build the whole object,
+// every field of every record, only for this to keep a few of them; walking costs a
+// fraction of that memory and of the time spent constructing what it would discard.
 //
 // The two ordering traps that PMO's alphabetical keys set are answered by
 // pmo::PmoWalker, which this derives from; its header states them. The one that still

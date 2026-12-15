@@ -3,9 +3,9 @@
 //
 // The population axis is not baked into the PMO walk. The walk yields a level-agnostic
 // sparse per-sample store; a level is applied afterwards by supplying a
-// sample -> population map and re-accumulating, which costs ~10 ms per level on a
-// 30,125-sample reference. So country, sub_region, region and continent all come from one
-// read, and cross-validation can re-accumulate per fold without re-reading anything.
+// sample -> population map and re-accumulating, which is a pass over the sparse store
+// and nothing more. So country, sub_region, region and continent all come from one read,
+// and cross-validation can re-accumulate per fold without re-reading anything.
 
 #include "njhseq/GeoAssign/GeoFreqs.hpp"
 #include "njhseq/IO/InputStream.hpp"

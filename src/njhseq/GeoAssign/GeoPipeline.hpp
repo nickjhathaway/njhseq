@@ -70,9 +70,9 @@ struct AssignPars {
    * year, or with a year no bin covers, used to keep its plain unit name and so became a
    * population of its own: every undated era of that place, pooled. Diffuse frequencies
    * from a mixed-era pool attract calls, and the pool competes with the same place's
-   * proper bins. Measured on the MAD4HATTER reference, 1,392 of 30,123 samples are
-   * undated and they form five such populations; two test samples were called to the
-   * 55-sample undated Gabon pool at posterior 0.90.
+   * proper bins. A real reference carries enough undated samples to make several such
+   * pools, and a place whose samples are mostly undated can end up represented only by
+   * one -- a confident call on a bare place name is the symptom.
    *
    * Turn it on only to reproduce the old behaviour or to keep a place that would
    * otherwise vanish, and check what the pool actually holds before trusting a call to it.
@@ -98,8 +98,8 @@ struct AssignPars {
  *
  * The masks are what lets cross-validation run without copying the reference. A fold is
  * a subset of samples and loci, so it passes masks over the shared table rather than
- * building its own: on the full reference a per-fold copy would be 176 MB of
- * observations, times however many folds run at once.
+ * building its own: a per-fold copy would duplicate the observations once per fold, and
+ * folds run concurrently.
  *
  * @param sampleMask if non-null, only samples whose entry is non-zero contribute
  * @param locusMask if non-null, only loci whose entry is non-zero contribute
@@ -115,9 +115,10 @@ struct AssignPars {
  *
  * Same result as resolveTestSet on parallel name/sequence vectors, but it maps the
  * table's own locus and allele indices onto the model's once and then makes a single pass
- * over the observations. The string form costs ~292 bytes per observation, which on a
- * half-split of the full reference is a gigabyte per fold and 8 GB across a thread pool;
- * this costs one small index map. Cross-validation is the caller that makes that matter.
+ * over the observations. The string form allocates a name and a sequence string for every
+ * observation it touches, so a fold's working set dwarfs the shared table it was taken
+ * from, once per thread; this costs one small index map instead. Cross-validation is the
+ * caller that makes that matter.
  *
  * @param sampleMask if non-null, only samples whose entry is non-zero are included
  * @param locusMask if non-null, only loci whose entry is non-zero are included
