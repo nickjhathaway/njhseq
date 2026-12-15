@@ -29,6 +29,7 @@
 #include "njhseq/readVectorManipulation/readVectorHelpers/readChecker.hpp"
 #include "njhseq/BamUtils/StrandBiasKmerCorrector.hpp"
 #include "njhseq/BamUtils/SoftClipFilter.hpp"
+#include "njhseq/BamUtils/CircularOriginReads.hpp"
 
 
 namespace njhseq {
@@ -216,6 +217,7 @@ public:
 
 		double softClipPercentageCutOff_{1};//! by default can soft clip all
 		uint32_t softClipHardCutOff_{std::numeric_limits<uint32_t>::max()};//! by default can soft clip all
+		CircularOriginReadsPars circularOrigin_;//! keep reads that run over the origin of a circular reference, they look soft clipped
 		SoftClipFilterPars softClipFilter_;//! how alignments that fail the soft clip cut offs are handled, by default they are all filtered
 
 		double percentSubSample_{1};//! should be 0 to 1, sub sample region

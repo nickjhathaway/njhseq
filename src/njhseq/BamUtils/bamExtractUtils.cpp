@@ -3496,6 +3496,7 @@ Json::Value BamExtractor::extractReadsWtihCrossRegionMappingPars::toJson() const
 	ret["renameSingles_"] = njh::json::toJson(renameSingles_);
 
 	ret["trimToRegion_"] = njh::json::toJson(trimToRegion_);
+	ret["circularOrigin_"] = circularOrigin_.toJson();
 	ret["softClipFilter_"] = softClipFilter_.toJson();
 	ret["percInRegion_"] = njh::json::toJson(percInRegion_);
 	ret["originalOrientation_"] = njh::json::toJson(originalOrientation_);

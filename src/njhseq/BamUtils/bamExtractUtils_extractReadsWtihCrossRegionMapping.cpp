@@ -178,6 +178,7 @@ BamExtractor::ExtractedFilesOpts BamExtractor::extractReadsWtihCrossRegionMappin
 	}
 	//decides which alignments pass soft clip filtering, by default only those under the hard and percentage cut offs
 	SoftClipFilter softClipFilter(extractPars.softClipFilter_, extractPars.softClipHardCutOff_, extractPars.softClipPercentageCutOff_, refData);
+	CircularOriginReads circularOriginReads(extractPars.circularOrigin_, refData);
 	std::function<bool(const BamAlignment &, bool)> keepClipWhenTrimming;
 	if (SoftClipFilterPars::TrimClips::drop != extractPars.softClipFilter_.trimClips_) {
 		keepClipWhenTrimming = [&softClipFilter](const BamAlignment & aln, bool leading) {
@@ -718,6 +719,7 @@ BamExtractor::ExtractedFilesOpts BamExtractor::extractReadsWtihCrossRegionMappin
 				++ret.markedDuplicateFiltered_;
 				continue;
 			}
+			circularOriginReads.resolve(bAln, region);
 			if(extractPars.removeImproperPairs_ && bAln.IsPaired() && !bAln.IsProperPair()){
 				bool bothMapped = bAln.IsMapped() && bAln.IsMateMapped();
 				//if keeping improper pairs due to one mate not being mapped

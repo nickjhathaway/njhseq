@@ -24,6 +24,7 @@
 // along with njhseq.  If not, see <http://www.gnu.org/licenses/>.
 //
 #include "SoftClipFilter.hpp"
+#include "njhseq/BamUtils/CircularOriginReads.hpp"
 #include "njhseq/alignment/alignerUtils/alignerUtils.hpp"
 #include "njhseq/alignment/aligner/alignCalc.hpp"
 
@@ -60,6 +61,10 @@ seqInfo trimAlnSeqToRegion(const BamAlignment & bAln,
 		const RefVector & refData,
 		const std::function<bool(const BamAlignment &, bool)> & keepClip) {
 	seqInfo querySeq = bamAlnToSeqInfo(bAln, true);
+	if (CircularOriginReads::isMarked(bAln)) {
+		//the clipped bases are on the other side of the origin, within the region
+		return querySeq;
+	}
 	GenomicRegion balnRegion(bAln, refData);
 	if (region.end_ <= balnRegion.start_ || region.start_ >= balnRegion.end_) {
 		//doesn't overlap the region, nothing sensible to trim to
@@ -438,7 +443,7 @@ bool SoftClipFilter::keepClipWhenTrimming(const BamAlignment & bAln, bool leadin
 }
 
 bool SoftClipFilter::passes(const BamAlignment & bAln, const GenomicRegion & region) {
-	if (passesHardCutOff(bAln)) {
+	if (CircularOriginReads::isMarked(bAln) || passesHardCutOff(bAln)) {
 		return true;
 	}
 	++failedHardCutOff_;
