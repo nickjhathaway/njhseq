@@ -31,6 +31,7 @@
 #include "njhseq/system.h"
 #include "njhseq/GenomeUtils.h"
 
+#include "njhseq/GeoAssign.h"
 #include "njhseq/PopulationGenetics.h"
 #include "njhseq/PopulationGeneticsUtils.h"
 #include "njhseq/PrimerIDUtils.h"
