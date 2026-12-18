@@ -162,7 +162,7 @@ ProteinVariant proteinVariant(uint32_t genomeId, uint32_t aaPos, const std::stri
 }
 }  // namespace
 
-TEST_CASE("mergeMinimumPmos carries over genomes and haplotype variants", "[pmoUtils]") {
+TEST_CASE("mergePmos carries over genomes and haplotype variants", "[pmoUtils]") {
 	auto pmo1 = onePmo("tar1", {{"s1", "AAAA", 10}});
 	pmo1.targeted_genomes_ = std::vector<GenomeInfo>{genome("g1")};
 	pmo1.representative_microhaplotypes_.targets_[0].microhaplotypes_[0].associated_seq_variants_ = std::vector<GenomicLocation>{location(0, "chr1", 5, "T")};
@@ -172,7 +172,7 @@ TEST_CASE("mergeMinimumPmos carries over genomes and haplotype variants", "[pmoU
 	pmo2.targeted_genomes_ = std::vector<GenomeInfo>{genome("g2"), genome("g1")};
 	pmo2.representative_microhaplotypes_.targets_[0].microhaplotypes_[0].associated_seq_variants_ = std::vector<GenomicLocation>{location(1, "chr1", 9, "G"), location(0, "chr9", 3, "A")};
 	pmo2.target_info_[0].insert_location_ = location(1, "chr1", 0, "A");
-	auto merged = mergeMinimumPmos({pmo1, pmo2}, mergeMethod());
+	auto merged = mergePmos({pmo1, pmo2}, mergeMethod());
 
 	REQUIRE(2 == merged.targeted_genomes_.value().size());
 	REQUIRE("g1" == merged.targeted_genomes_.value()[0].name_);
@@ -189,14 +189,14 @@ TEST_CASE("mergeMinimumPmos carries over genomes and haplotype variants", "[pmoU
 	REQUIRE(0 == merged.target_info_[1].insert_location_.value().genome_id_);
 }
 
-TEST_CASE("mergeMinimumPmos keeps the variants of a haplotype from every PMO once", "[pmoUtils]") {
+TEST_CASE("mergePmos keeps the variants of a haplotype from every PMO once", "[pmoUtils]") {
 	auto pmo1 = onePmo("tar1", {{"s1", "AAAA", 10}});
 	pmo1.targeted_genomes_ = std::vector<GenomeInfo>{genome("g1")};
 	pmo1.representative_microhaplotypes_.targets_[0].microhaplotypes_[0].associated_protein_variants_ = std::vector<ProteinVariant>{proteinVariant(0, 7, "K")};
 	auto pmo2 = onePmo("tar1", {{"s2", "AAAA", 5}});
 	pmo2.targeted_genomes_ = std::vector<GenomeInfo>{genome("g1")};
 	pmo2.representative_microhaplotypes_.targets_[0].microhaplotypes_[0].associated_protein_variants_ = std::vector<ProteinVariant>{proteinVariant(0, 7, "K"), proteinVariant(0, 9, "N")};
-	auto merged = mergeMinimumPmos({pmo1, pmo2}, mergeMethod());
+	auto merged = mergePmos({pmo1, pmo2}, mergeMethod());
 	REQUIRE(1 == merged.targeted_genomes_.value().size());
 	const auto & variants = merged.representative_microhaplotypes_.targets_[0].microhaplotypes_[0].associated_protein_variants_.value();
 	REQUIRE(2 == variants.size());
@@ -204,16 +204,16 @@ TEST_CASE("mergeMinimumPmos keeps the variants of a haplotype from every PMO onc
 	REQUIRE(9 == variants[1].protein_location_.start_);
 }
 
-TEST_CASE("mergeMinimumPmos errors on a genome id with no genome", "[pmoUtils]") {
+TEST_CASE("mergePmos errors on a genome id with no genome", "[pmoUtils]") {
 	auto pmo1 = onePmo("tar1", {{"s1", "AAAA", 10}});
 	pmo1.representative_microhaplotypes_.targets_[0].microhaplotypes_[0].associated_seq_variants_ = std::vector<GenomicLocation>{location(0, "chr1", 5, "T")};
-	REQUIRE_THROWS_WITH(mergeMinimumPmos({pmo1}, mergeMethod()), Catch::Matchers::ContainsSubstring("refers to genome 0"));
+	REQUIRE_THROWS_WITH(mergePmos({pmo1}, mergeMethod()), Catch::Matchers::ContainsSubstring("refers to genome 0"));
 }
 
-TEST_CASE("mergeMinimumPmos merges per target PMOs over the same samples", "[pmoUtils]") {
+TEST_CASE("mergePmos merges per target PMOs over the same samples", "[pmoUtils]") {
 	auto pmo1 = onePmo("tar1", {{"s1", "AAAA", 10}, {"s2", "AAAA", 5}, {"s2", "CCCC", 7}});
 	auto pmo2 = onePmo("tar2", {{"s2", "GGGG", 3}, {"s3", "TTTT", 4}}, {"s1"});
-	auto merged = mergeMinimumPmos({pmo1, pmo2}, mergeMethod());
+	auto merged = mergePmos({pmo1, pmo2}, mergeMethod());
 
 	REQUIRE(2 == merged.target_info_.size());
 	REQUIRE(1 == merged.panel_info_.size());
@@ -230,8 +230,8 @@ TEST_CASE("mergeMinimumPmos merges per target PMOs over the same samples", "[pmo
 	REQUIRE(expected == callsOf(merged));
 }
 
-TEST_CASE("mergeMinimumPmos combines the same target over different samples by sequence", "[pmoUtils]") {
-	auto merged = mergeMinimumPmos({onePmo("tar1", {{"s1", "AAAA", 10}}), onePmo("tar1", {{"s2", "AAAA", 5}, {"s2", "CCCC", 7}})}, mergeMethod());
+TEST_CASE("mergePmos combines the same target over different samples by sequence", "[pmoUtils]") {
+	auto merged = mergePmos({onePmo("tar1", {{"s1", "AAAA", 10}}), onePmo("tar1", {{"s2", "AAAA", 5}, {"s2", "CCCC", 7}})}, mergeMethod());
 	REQUIRE(1 == merged.target_info_.size());
 	REQUIRE(1 == merged.representative_microhaplotypes_.targets_.size());
 	const auto & mhaps = merged.representative_microhaplotypes_.targets_[0].microhaplotypes_;
@@ -242,47 +242,42 @@ TEST_CASE("mergeMinimumPmos combines the same target over different samples by s
 	REQUIRE(3 == callsOf(merged).size());
 }
 
-TEST_CASE("mergeMinimumPmos drops haplotype names reused for a different sequence", "[pmoUtils]") {
-	auto merged = mergeMinimumPmos({onePmo("tar1", {{"s1", "AAAA", 10}}), onePmo("tar1", {{"s2", "CCCC", 5}})}, mergeMethod());
+TEST_CASE("mergePmos drops haplotype names reused for a different sequence", "[pmoUtils]") {
+	auto merged = mergePmos({onePmo("tar1", {{"s1", "AAAA", 10}}), onePmo("tar1", {{"s2", "CCCC", 5}})}, mergeMethod());
 	const auto & mhaps = merged.representative_microhaplotypes_.targets_[0].microhaplotypes_;
 	REQUIRE("tar1.0" == mhaps[0].microhaplotype_name_.value());
 	REQUIRE_FALSE(mhaps[1].microhaplotype_name_.has_value());
 }
 
-TEST_CASE("mergeMinimumPmos errors on conflicts", "[pmoUtils]") {
+TEST_CASE("mergePmos errors on conflicts", "[pmoUtils]") {
 	SECTION("the same results twice") {
 		auto pmo1 = onePmo("tar1", {{"s1", "AAAA", 10}});
-		REQUIRE_THROWS_WITH(mergeMinimumPmos({pmo1, pmo1}, mergeMethod()), Catch::Matchers::ContainsSubstring("more than once"));
+		REQUIRE_THROWS_WITH(mergePmos({pmo1, pmo1}, mergeMethod()), Catch::Matchers::ContainsSubstring("more than once"));
 	}
 	SECTION("different primers") {
 		auto pmo2 = onePmo("tar1", {{"s2", "AAAA", 10}});
 		pmo2.target_info_[0].forward_primer_.seq_ = "GGGG";
-		REQUIRE_THROWS_WITH(mergeMinimumPmos({onePmo("tar1", {{"s1", "AAAA", 10}}), pmo2}, mergeMethod()), Catch::Matchers::ContainsSubstring("different primers"));
+		REQUIRE_THROWS_WITH(mergePmos({onePmo("tar1", {{"s1", "AAAA", 10}}), pmo2}, mergeMethod()), Catch::Matchers::ContainsSubstring("different primers"));
 	}
 	SECTION("different meta for a specimen") {
 		auto pmo1 = onePmo("tar1", {{"s1", "AAAA", 10}});
 		auto pmo2 = onePmo("tar2", {{"s1", "CCCC", 10}});
 		pmo1.specimen_info_[0].collection_country_ = "Uganda";
 		pmo2.specimen_info_[0].collection_country_ = "Kenya";
-		REQUIRE_THROWS_WITH(mergeMinimumPmos({pmo1, pmo2}, mergeMethod()), Catch::Matchers::ContainsSubstring("collection_country"));
-	}
-	SECTION("sections that can't be merged yet") {
-		auto pmo1 = onePmo("tar1", {{"s1", "AAAA", 10}});
-		pmo1.project_info_ = std::vector<ProjectInfo>{};
-		REQUIRE_THROWS_WITH(mergeMinimumPmos({pmo1}, mergeMethod()), Catch::Matchers::ContainsSubstring("only minimum PMOs"));
+		REQUIRE_THROWS_WITH(mergePmos({pmo1, pmo2}, mergeMethod()), Catch::Matchers::ContainsSubstring("collection_country"));
 	}
 }
 
-TEST_CASE("MinimumPmoMerger gives the same results added one at a time", "[pmoUtils]") {
+TEST_CASE("PmoMerger gives the same results added one at a time", "[pmoUtils]") {
 	auto pmo1 = onePmo("tar1", {{"s1", "AAAA", 10}});
 	auto pmo2 = onePmo("tar2", {{"s1", "CCCC", 5}});
-	MinimumPmoMerger merger(mergeMethod());
+	PmoMerger merger(mergeMethod());
 	merger.add(pmo1);
 	merger.add(pmo2);
-	REQUIRE(merger.finish().to_json() == mergeMinimumPmos({pmo1, pmo2}, mergeMethod()).to_json());
+	REQUIRE(merger.finish().to_json() == mergePmos({pmo1, pmo2}, mergeMethod()).to_json());
 }
 
-TEST_CASE("mergeMinimumPmos keeps read counts by stage", "[pmoUtils]") {
+TEST_CASE("mergePmos keeps read counts by stage", "[pmoUtils]") {
 	//the samples are in a different order in each PMO
 	auto pmo1 = onePmo("tar1", {{"s1", "AAAA", 10}, {"s2", "AAAA", 20}});
 	auto pmo2 = onePmo("tar2", {{"s2", "CCCC", 5}, {"s1", "CCCC", 7}});
@@ -302,7 +297,7 @@ TEST_CASE("mergeMinimumPmos keeps read counts by stage", "[pmoUtils]") {
 	addBioinformatics(pmo2, "run1");
 	pmo1.read_counts_by_stage_->front().bioinformatics_run_id_ = 0;
 	pmo2.detected_microhaplotypes_[0].bioinformatics_run_id_ = 0;
-	auto merged = mergeMinimumPmos({pmo1, pmo2}, mergeMethod());
+	auto merged = mergePmos({pmo1, pmo2}, mergeMethod());
 
 	REQUIRE(1 == merged.bioinformatics_run_info_.value().size());
 	REQUIRE(1 == merged.bioinformatics_methods_info_.value().size());
@@ -336,8 +331,8 @@ TEST_CASE("mergeMinimumPmos keeps read counts by stage", "[pmoUtils]") {
 	REQUIRE(merged.to_json() == reread.to_json());
 }
 
-TEST_CASE("mergeMinimumPmos leaves out sections none of the PMOs have", "[pmoUtils]") {
-	auto merged = mergeMinimumPmos({onePmo("tar1", {{"s1", "AAAA", 10}}), onePmo("tar2", {{"s1", "CCCC", 5}})}, mergeMethod());
+TEST_CASE("mergePmos leaves out sections none of the PMOs have", "[pmoUtils]") {
+	auto merged = mergePmos({onePmo("tar1", {{"s1", "AAAA", 10}}), onePmo("tar2", {{"s1", "CCCC", 5}})}, mergeMethod());
 	REQUIRE_FALSE(merged.read_counts_by_stage_.has_value());
 	REQUIRE_FALSE(merged.bioinformatics_run_info_.has_value());
 	REQUIRE_FALSE(merged.bioinformatics_methods_info_.has_value());
@@ -347,46 +342,31 @@ TEST_CASE("mergeMinimumPmos leaves out sections none of the PMOs have", "[pmoUti
 	REQUIRE_FALSE(j["detected_microhaplotypes"][0].contains("bioinformatics_run_id"));
 }
 
-TEST_CASE("mergeMinimumPmos errors on read count conflicts", "[pmoUtils]") {
+TEST_CASE("mergePmos errors on read count conflicts", "[pmoUtils]") {
 	auto pmo1 = onePmo("tar1", {{"s1", "AAAA", 10}});
 	auto pmo2 = onePmo("tar2", {{"s1", "CCCC", 5}});
 	pmo1.read_counts_by_stage_ = std::vector<ReadCountsByStage>{readCountsFor(pmo1, {0}, 100)};
 	pmo2.read_counts_by_stage_ = std::vector<ReadCountsByStage>{readCountsFor(pmo2, {0}, 50)};
 	SECTION("different total raw counts") {
 		pmo2.read_counts_by_stage_->front().read_counts_by_library_sample_by_stage_[0].total_raw_count_ = 999;
-		REQUIRE_THROWS_WITH(mergeMinimumPmos({pmo1, pmo2}, mergeMethod()), Catch::Matchers::ContainsSubstring("total_raw_count: 1000 and 999"));
+		REQUIRE_THROWS_WITH(mergePmos({pmo1, pmo2}, mergeMethod()), Catch::Matchers::ContainsSubstring("total_raw_count: 1000 and 999"));
 	}
 	SECTION("the same library and target twice") {
 		pmo1.read_counts_by_stage_->emplace_back(readCountsFor(pmo1, {0}, 100));
-		REQUIRE_THROWS_WITH(mergeMinimumPmos({pmo1, pmo2}, mergeMethod()), Catch::Matchers::ContainsSubstring("read counts for target tar1 more than once"));
+		REQUIRE_THROWS_WITH(mergePmos({pmo1, pmo2}, mergeMethod()), Catch::Matchers::ContainsSubstring("read counts for target tar1 more than once"));
 	}
 	SECTION("different library extras") {
 		pmo1.read_counts_by_stage_->front().read_counts_by_library_sample_by_stage_[0].extras_["batch"] = "b1";
 		pmo2.read_counts_by_stage_->front().read_counts_by_library_sample_by_stage_[0].extras_["batch"] = "b2";
-		REQUIRE_THROWS_WITH(mergeMinimumPmos({pmo1, pmo2}, mergeMethod()), Catch::Matchers::ContainsSubstring("conflicting values for batch"));
+		REQUIRE_THROWS_WITH(mergePmos({pmo1, pmo2}, mergeMethod()), Catch::Matchers::ContainsSubstring("conflicting values for batch"));
 	}
 	SECTION("a target id with no target") {
 		pmo2.read_counts_by_stage_ = std::vector<ReadCountsByStage>{readCountsFor(pmo2, {1}, 50)};
-		REQUIRE_THROWS_WITH(mergeMinimumPmos({pmo1, pmo2}, mergeMethod()), Catch::Matchers::ContainsSubstring("refer to target 1"));
-	}
-	SECTION("different bioinformatics runs") {
-		addBioinformatics(pmo1, "run1");
-		addBioinformatics(pmo2, "run2");
-		REQUIRE_THROWS_WITH(mergeMinimumPmos({pmo1, pmo2}, mergeMethod()), Catch::Matchers::ContainsSubstring("different bioinformatics"));
-	}
-	SECTION("bioinformatics sections in only one PMO") {
-		addBioinformatics(pmo2, "run1");
-		REQUIRE_THROWS_WITH(mergeMinimumPmos({pmo1, pmo2}, mergeMethod()), Catch::Matchers::ContainsSubstring("different bioinformatics"));
-	}
-	SECTION("more than one bioinformatics run") {
-		addBioinformatics(pmo1, "run1");
-		pmo1.bioinformatics_run_info_->emplace_back(pmo1.bioinformatics_run_info_->front());
-		pmo1.bioinformatics_run_info_->back().bioinformatics_run_name_ = "run2";
-		REQUIRE_THROWS_WITH(mergeMinimumPmos({pmo1, pmo2}, mergeMethod()), Catch::Matchers::ContainsSubstring("at most one bioinformatics run"));
+		REQUIRE_THROWS_WITH(mergePmos({pmo1, pmo2}, mergeMethod()), Catch::Matchers::ContainsSubstring("read_counts_by_stage refers to target 1 but there are only 1 target_info"));
 	}
 	SECTION("a run id with no run") {
 		pmo1.read_counts_by_stage_->front().bioinformatics_run_id_ = 0;
-		REQUIRE_THROWS_WITH(mergeMinimumPmos({pmo1, pmo2}, mergeMethod()), Catch::Matchers::ContainsSubstring("refers to bioinformatics run 0"));
+		REQUIRE_THROWS_WITH(mergePmos({pmo1, pmo2}, mergeMethod()), Catch::Matchers::ContainsSubstring("refers to bioinformatics run 0"));
 	}
 }
 
@@ -469,7 +449,7 @@ struct TargetLocationsFixture {
 };
 
 PortableMicrohaplotypeObject multiTargetPmo() {
-	return mergeMinimumPmos({
+	return mergePmos({
 		onePmo("tarA", {{"s1", "AAAA", 10}}),
 		onePmo("tarB", {{"s1", "CCCC", 10}}),
 		onePmo("tarB-R1", {{"s1", "GGGG", 10}}),

@@ -319,8 +319,8 @@ ParasiteDensity ParasiteDensity::from_json(const nlohmann::json& j) {
     if (auto it = j.find("density_method_comments"); it != j.end() && !it->is_null()) ret.density_method_comments_ = it->get<std::string>();
     _known.insert("parasite_density");
     { const auto& _req = require_member(j, "ParasiteDensity", "parasite_density");
-      if (_req.is_string()) { auto _s = _req.get<std::string>(); if (PMO_NA_STRINGS().count(_s)) ret.parasite_density_ = std::numeric_limits<float>::max(); else { auto _tmp = std::stod(_s); if constexpr (std::is_unsigned_v<float>) { if (_tmp < 0) throw std::runtime_error(std::string("ParasiteDensity") + ".parasite_density cannot be negative"); } ret.parasite_density_ = static_cast<float>(_tmp); } }
-      else { if constexpr (std::is_unsigned_v<float>) { auto _tmp = _req.get<double>(); if (_tmp < 0) throw std::runtime_error(std::string("ParasiteDensity") + ".parasite_density cannot be negative"); ret.parasite_density_ = static_cast<float>(_tmp); } else _req.get_to(ret.parasite_density_); }
+      if (_req.is_string()) { auto _s = _req.get<std::string>(); if (PMO_NA_STRINGS().count(_s)) ret.parasite_density_ = std::numeric_limits<double>::max(); else { auto _tmp = std::stod(_s); if constexpr (std::is_unsigned_v<double>) { if (_tmp < 0) throw std::runtime_error(std::string("ParasiteDensity") + ".parasite_density cannot be negative"); } ret.parasite_density_ = static_cast<double>(_tmp); } }
+      else { if constexpr (std::is_unsigned_v<double>) { auto _tmp = _req.get<double>(); if (_tmp < 0) throw std::runtime_error(std::string("ParasiteDensity") + ".parasite_density cannot be negative"); ret.parasite_density_ = static_cast<double>(_tmp); } else _req.get_to(ret.parasite_density_); }
     }
     _known.insert("parasite_density_method");
     require_member(j, "ParasiteDensity", "parasite_density_method").get_to(ret.parasite_density_method_);
@@ -332,7 +332,7 @@ nlohmann::json ParasiteDensity::to_json() const {
     nlohmann::json j = nlohmann::json::object();
     if (date_measured_.has_value()) j["date_measured"] = date_measured_.value();
     if (density_method_comments_.has_value()) j["density_method_comments"] = density_method_comments_.value();
-    if (parasite_density_ == std::numeric_limits<float>::max()) j["parasite_density"] = "NA"; else j["parasite_density"] = parasite_density_;
+    if (parasite_density_ == std::numeric_limits<double>::max()) j["parasite_density"] = "NA"; else j["parasite_density"] = parasite_density_;
     j["parasite_density_method"] = parasite_density_method_;
     for (const auto& kv : extras_) j[kv.first] = kv.second;
     return j;
@@ -1039,8 +1039,8 @@ TravelInfo TravelInfo::from_json(const nlohmann::json& j) {
     std::set<std::string> _known;
     _known.insert("bed_net_usage");
     if (auto it = j.find("bed_net_usage"); it != j.end() && !it->is_null()) {
-        if (it->is_string()) { auto _s = it->get<std::string>(); if (PMO_NA_STRINGS().count(_s)) ret.bed_net_usage_ = std::numeric_limits<float>::max(); else { auto _tmp = std::stod(_s); if constexpr (std::is_unsigned_v<float>) { if (_tmp < 0) throw std::runtime_error(std::string("TravelInfo") + ".bed_net_usage cannot be negative"); } ret.bed_net_usage_ = static_cast<float>(_tmp); } }
-        else { if constexpr (std::is_unsigned_v<float>) { auto _tmp = it->get<double>(); if (_tmp < 0) throw std::runtime_error(std::string("TravelInfo") + ".bed_net_usage cannot be negative"); ret.bed_net_usage_ = static_cast<float>(_tmp); } else ret.bed_net_usage_ = it->get<float>(); }
+        if (it->is_string()) { auto _s = it->get<std::string>(); if (PMO_NA_STRINGS().count(_s)) ret.bed_net_usage_ = std::numeric_limits<double>::max(); else { auto _tmp = std::stod(_s); if constexpr (std::is_unsigned_v<double>) { if (_tmp < 0) throw std::runtime_error(std::string("TravelInfo") + ".bed_net_usage cannot be negative"); } ret.bed_net_usage_ = static_cast<double>(_tmp); } }
+        else { if constexpr (std::is_unsigned_v<double>) { auto _tmp = it->get<double>(); if (_tmp < 0) throw std::runtime_error(std::string("TravelInfo") + ".bed_net_usage cannot be negative"); ret.bed_net_usage_ = static_cast<double>(_tmp); } else ret.bed_net_usage_ = it->get<double>(); }
     }
     _known.insert("geo_admin1");
     if (auto it = j.find("geo_admin1"); it != j.end() && !it->is_null()) ret.geo_admin1_ = it->get<std::string>();
@@ -1062,7 +1062,7 @@ TravelInfo TravelInfo::from_json(const nlohmann::json& j) {
 
 nlohmann::json TravelInfo::to_json() const {
     nlohmann::json j = nlohmann::json::object();
-    if (bed_net_usage_.has_value()) { if (bed_net_usage_.value() == std::numeric_limits<float>::max()) j["bed_net_usage"] = "NA"; else j["bed_net_usage"] = bed_net_usage_.value(); }
+    if (bed_net_usage_.has_value()) { if (bed_net_usage_.value() == std::numeric_limits<double>::max()) j["bed_net_usage"] = "NA"; else j["bed_net_usage"] = bed_net_usage_.value(); }
     if (geo_admin1_.has_value()) j["geo_admin1"] = geo_admin1_.value();
     if (geo_admin2_.has_value()) j["geo_admin2"] = geo_admin2_.value();
     if (geo_admin3_.has_value()) j["geo_admin3"] = geo_admin3_.value();
@@ -1116,8 +1116,8 @@ SpecimenInfo SpecimenInfo::from_json(const nlohmann::json& j) {
     if (auto it = j.find("has_travel_out_six_month"); it != j.end() && !it->is_null()) ret.has_travel_out_six_month_ = it->get<bool>();
     _known.insert("host_age");
     if (auto it = j.find("host_age"); it != j.end() && !it->is_null()) {
-        if (it->is_string()) { auto _s = it->get<std::string>(); if (PMO_NA_STRINGS().count(_s)) ret.host_age_ = std::numeric_limits<float>::max(); else { auto _tmp = std::stod(_s); if constexpr (std::is_unsigned_v<float>) { if (_tmp < 0) throw std::runtime_error(std::string("SpecimenInfo") + ".host_age cannot be negative"); } ret.host_age_ = static_cast<float>(_tmp); } }
-        else { if constexpr (std::is_unsigned_v<float>) { auto _tmp = it->get<double>(); if (_tmp < 0) throw std::runtime_error(std::string("SpecimenInfo") + ".host_age cannot be negative"); ret.host_age_ = static_cast<float>(_tmp); } else ret.host_age_ = it->get<float>(); }
+        if (it->is_string()) { auto _s = it->get<std::string>(); if (PMO_NA_STRINGS().count(_s)) ret.host_age_ = std::numeric_limits<double>::max(); else { auto _tmp = std::stod(_s); if constexpr (std::is_unsigned_v<double>) { if (_tmp < 0) throw std::runtime_error(std::string("SpecimenInfo") + ".host_age cannot be negative"); } ret.host_age_ = static_cast<double>(_tmp); } }
+        else { if constexpr (std::is_unsigned_v<double>) { auto _tmp = it->get<double>(); if (_tmp < 0) throw std::runtime_error(std::string("SpecimenInfo") + ".host_age cannot be negative"); ret.host_age_ = static_cast<double>(_tmp); } else ret.host_age_ = it->get<double>(); }
     }
     _known.insert("host_sex");
     if (auto it = j.find("host_sex"); it != j.end() && !it->is_null()) ret.host_sex_ = it->get<std::string>();
@@ -1177,7 +1177,7 @@ nlohmann::json SpecimenInfo::to_json() const {
     if (gravid_.has_value()) j["gravid"] = gravid_.value();
     if (gravidity_.has_value()) { if (gravidity_.value() == std::numeric_limits<uint32_t>::max()) j["gravidity"] = "NA"; else j["gravidity"] = gravidity_.value(); }
     if (has_travel_out_six_month_.has_value()) j["has_travel_out_six_month"] = has_travel_out_six_month_.value();
-    if (host_age_.has_value()) { if (host_age_.value() == std::numeric_limits<float>::max()) j["host_age"] = "NA"; else j["host_age"] = host_age_.value(); }
+    if (host_age_.has_value()) { if (host_age_.value() == std::numeric_limits<double>::max()) j["host_age"] = "NA"; else j["host_age"] = host_age_.value(); }
     if (host_sex_.has_value()) j["host_sex"] = host_sex_.value();
     if (host_subject_name_.has_value()) j["host_subject_name"] = host_subject_name_.value();
     if (host_taxon_id_.has_value()) { if (host_taxon_id_.value() == std::numeric_limits<uint32_t>::max()) j["host_taxon_id"] = "NA"; else j["host_taxon_id"] = host_taxon_id_.value(); }

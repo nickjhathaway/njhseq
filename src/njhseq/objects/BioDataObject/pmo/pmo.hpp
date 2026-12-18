@@ -191,7 +191,7 @@ public:
   ParasiteDensity() = default;
   std::optional<std::string> date_measured_;
   std::optional<std::string> density_method_comments_;
-  float parasite_density_{std::numeric_limits<float>::max()};
+  double parasite_density_{std::numeric_limits<double>::max()};
   std::string parasite_density_method_;
   std::map<std::string, nlohmann::json> extras_;
 
@@ -500,7 +500,7 @@ public:
 class TravelInfo {
 public:
   TravelInfo() = default;
-  std::optional<float> bed_net_usage_;
+  std::optional<double> bed_net_usage_;
   std::optional<std::string> geo_admin1_;
   std::optional<std::string> geo_admin2_;
   std::optional<std::string> geo_admin3_;
@@ -532,7 +532,7 @@ public:
   std::optional<bool> gravid_;
   std::optional<uint32_t> gravidity_;
   std::optional<bool> has_travel_out_six_month_;
-  std::optional<float> host_age_;
+  std::optional<double> host_age_;
   std::optional<std::string> host_sex_;
   std::optional<std::string> host_subject_name_;
   std::optional<uint32_t> host_taxon_id_;
